@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 import Icon from '@/components/Icon';
 import { apiError } from '@/lib/api-error';
+import { suggestedQuestions } from '@/lib/ai-suggested-questions';
 import { askAi, createAiConversation, getAiConversation, type AiMessage } from '@/services/aiApi';
 
 export default function HomeAiPanel({ onOpenListing }: { onOpenListing?: (id: string) => void }) {
@@ -12,6 +13,8 @@ export default function HomeAiPanel({ onOpenListing }: { onOpenListing?: (id: st
   const [error, setError] = useState<string | null>(null);
   const conversationId = useRef<string | null>(null);
   const sending = useRef(false);
+
+  const chips = busy ? [] : suggestedQuestions(messages);
 
   async function send(value = draft) {
     const question = value.trim();
@@ -119,10 +122,13 @@ export default function HomeAiPanel({ onOpenListing }: { onOpenListing?: (id: st
                   </Text>
                 </Pressable>
               ))}
-              {message.suggestedQuestions?.map((question) => (
+              {(message === messages.at(-1) ? chips : []).map((question) => (
                 <Pressable
                   key={question}
                   onPress={() => void send(question)}
+                  disabled={busy}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Hỏi tiếp: ${question}`}
                   className="mt-2 rounded-lg border border-primary-border px-3 py-2">
                   <Text className="text-xs text-primary">{question}</Text>
                 </Pressable>
