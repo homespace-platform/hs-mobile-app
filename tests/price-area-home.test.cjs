@@ -27,28 +27,22 @@ function load(file) {
 const { startState, outcomeState, createRequestGuard } = load(
   'src/components/home/area-price-state.ts'
 );
-const item = (priceAmount, priceUnit = 'MONTH') => ({ priceAmount, priceUnit });
+const defaults = { wardId: '7692', category: 'ROOM' };
+const view = { title: 't', estimateLine: 'e' };
 
-test('no city -> no-area without a request; city -> loading', () => {
+test('no city -> no-area, city without ward -> no-ward (neither calls the model); both -> loading', () => {
   assert.equal(startState('').status, 'no-area');
-  assert.equal(startState(undefined).status, 'no-area');
-  assert.equal(startState('79').status, 'loading');
+  assert.equal(startState(undefined, 'w').status, 'no-area');
+  assert.equal(startState('79').status, 'no-ward');
+  assert.equal(startState('79', '').status, 'no-ward');
+  assert.equal(startState('79', '7692').status, 'loading');
 });
 
-test('API outcome: ready with >= 3 monthly prices, few below, error on failure', () => {
-  const ready = outcomeState({ result: [item(3e6), item(5e6), item(7e6)], totalElements: 10 });
-  assert.equal(ready.status, 'ready');
-  assert.equal(ready.summary.median, 5e6);
-  assert.equal(ready.summary.count, 3);
-  assert.equal(ready.summary.total, 10);
-  assert.equal(outcomeState({ result: [item(3e6), item(5e6)], totalElements: 2 }).status, 'few');
-  // non-monthly units are not comparable, so they do not count
-  assert.equal(
-    outcomeState({ result: [item(1, 'M2'), item(2, 'M2'), item(3, 'M2')] }).status,
-    'few'
-  );
-  assert.equal(outcomeState({ result: null }).status, 'few');
-  assert.equal(outcomeState(null).status, 'error');
+test('answer: defaults with a view are ready, anything missing is unavailable', () => {
+  assert.deepEqual(outcomeState(defaults, view), { status: 'ready', defaults, view });
+  assert.equal(outcomeState(null, view).status, 'unavailable');
+  assert.equal(outcomeState(defaults, null).status, 'unavailable');
+  assert.equal(outcomeState(null, null).status, 'unavailable');
 });
 
 test('request guard: only the latest request may land; category switch invalidates in-flight', () => {
@@ -62,7 +56,7 @@ test('request guard: only the latest request may land; category switch invalidat
   assert.equal(guard.isCurrent(guard.next()), true);
 });
 
-test('source guard: only price-area, no other price libs, no literal colors', () => {
+test('source guard: model lib only, no other price libs, no literal colors', () => {
   for (const file of ['PriceExplorer.tsx', 'AreaPriceResult.tsx', 'area-price-state.ts']) {
     const src = fs.readFileSync(path.join(ROOT, 'src/components/home', file), 'utf8');
     assert.doesNotMatch(src, /price-(suggestion|insight|assist)/, file);
@@ -77,6 +71,6 @@ test('source guard: only price-area, no other price libs, no literal colors', ()
     path.join(ROOT, 'src/components/home/PriceExplorer.tsx'),
     'utf8'
   );
-  assert.match(explorer, /@\/lib\/price-area/);
+  assert.match(explorer, /@\/lib\/price-model-area/);
   assert.doesNotMatch(explorer, /\/ai\b|aiApi|Ai[A-Z]\w*Service/);
 });

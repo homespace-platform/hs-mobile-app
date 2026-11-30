@@ -49,6 +49,7 @@
     "test:branch-view": "node --test tests/branch-view.test.cjs",
     "test:branch-attention": "node --test tests/branch-attention.test.cjs",
     "test:price-editor": "node --test tests/price-editor.test.cjs",
+    "test:price-model-area": "node --test tests/price-model-area.test.cjs",
     "test:price-home": "node --test tests/price-area-home.test.cjs",
     "test:negotiation": "node --test tests/price-negotiation.test.cjs",
     "test:health": "node --test tests/backend-health.test.cjs",

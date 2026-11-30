@@ -9,8 +9,8 @@ import {
   startState,
   type AreaPriceState,
 } from '@/components/home/area-price-state';
-import { SAMPLE_SIZE } from '@/lib/price-area';
-import { getPublicListingsPage } from '@/services/listingApi';
+import { buildAnswerView, type AreaForm, type Category } from '@/lib/price-model-area';
+import { fetchAreaDefaults, fetchAreaEstimate } from '@/services/priceModelAreaApi';
 
 const CATEGORIES = [
   { label: 'Nhà nguyên căn', value: 'HOUSE' },
@@ -19,10 +19,10 @@ const CATEGORIES = [
 ];
 
 const HIGHLIGHTS = [
-  'Tổng hợp từ giá rao của các tin đang đăng trên HomeSpace',
+  'Ước tính từ model học giá thuê của các tin đăng trên HomeSpace',
   'Lọc theo mức giá, diện tích và nội thất',
-  'Giá rao để tham khảo, có thể thương lượng với chủ nhà',
-  'Cập nhật hằng tháng',
+  'Chỉ để tham khảo, giá thực tế có thể thương lượng với chủ nhà',
+  'Cập nhật theo lần huấn luyện model gần nhất',
 ];
 
 function AreaMap({ cityName }: { cityName: string }) {
@@ -102,33 +102,39 @@ export default function PriceExplorer({
     setPriceState({ status: 'idle' });
   };
 
+  const labelOf = (value: string) => CATEGORIES.find((item) => item.value === value)?.label ?? '';
+
   const handleViewPrice = async () => {
-    const first = startState(cityCode);
+    const first = startState(cityCode, wardId);
     setPriceState(first);
-    if (first.status === 'no-area') return;
+    if (first.status !== 'loading' || !wardId) return;
     const id = guard.next();
-    try {
-      const page = await getPublicListingsPage({
-        cityId: cityCode,
-        ...(wardId ? { wardId } : {}),
-        category,
-        size: SAMPLE_SIZE,
-        sort: 'newest',
-      });
-      if (guard.isCurrent(id)) setPriceState(outcomeState(page));
-    } catch {
-      if (guard.isCurrent(id)) setPriceState(outcomeState(null));
-    }
+    const defaults = await fetchAreaDefaults(wardId, category as Category); // null on any failure
+    if (!guard.isCurrent(id)) return;
+    setPriceState(
+      outcomeState(
+        defaults,
+        defaults ? buildAnswerView(defaults.answer, labelOf(category), wardName ?? '') : null
+      )
+    );
+  };
+
+  // The visitor changed the form: the trained model prices it now. Ward and category are the ones the shown result belongs to.
+  const estimateForForm = async (ward: string, forCategory: Category, form: AreaForm) => {
+    const result = await fetchAreaEstimate(ward, forCategory, form);
+    return 'answer' in result
+      ? { view: buildAnswerView(result.answer, labelOf(forCategory), wardName ?? '') }
+      : result;
   };
 
   return (
     <View className="mt-8 px-5">
       <Text className="text-xs font-semibold uppercase tracking-wider text-primary">
-        Giá rao tham khảo
+        Giá thuê tham khảo
       </Text>
       <Text className="mt-1 text-xl font-bold text-foreground">Tham khảo giá thuê nhà</Text>
       <Text className="mt-1 text-sm leading-5 text-muted-foreground">
-        Xem các tin đang đăng và giá rao tại khu vực bạn đã chọn ở trên
+        Xem giá thuê ước tính tại khu vực bạn đã chọn ở trên
       </Text>
       <View className="mt-4 flex-row flex-wrap gap-2">
         {CATEGORIES.map((item) => {
@@ -156,8 +162,7 @@ export default function PriceExplorer({
       </Pressable>
       <AreaPriceResult
         state={priceState}
-        areaLabel={wardName || cityName}
-        categoryLabel={CATEGORIES.find((item) => item.value === category)?.label ?? ''}
+        estimate={estimateForForm}
         onViewList={() => onViewPrice(category)}
       />
       <View className="mt-6 gap-3">
