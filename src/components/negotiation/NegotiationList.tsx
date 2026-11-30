@@ -7,6 +7,7 @@ import Icon from '@/components/Icon';
 import ActionButton from '@/components/rental/shared/ActionButton';
 import { useActionDialog } from '@/components/rental/shared/ActionDialog';
 import Badge from '@/components/rental/shared/Badge';
+import ModalShell from '@/components/rental/shared/ModalShell';
 import {
   acceptConfirmLines,
   formatDeadline,
@@ -97,6 +98,7 @@ export default function NegotiationList({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [linkNote, setLinkNote] = useState('');
   const [linked, setLinked] = useState<Item | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const list = landlord ? listOwnerNegotiations : listMyNegotiations;
 
   // Deep link: load the proposal by id, open the sub-tab holding its status and pin it on top of that tab.
@@ -111,6 +113,7 @@ export default function NegotiationList({
         setLinked(item);
         setTab(next);
         setPage(1);
+        setOpenId(item.id);
         setLinkNote('Đề xuất giá bạn mở từ liên kết được đánh dấu bên dưới.');
       })
       .catch(() => {
@@ -216,26 +219,81 @@ export default function NegotiationList({
     }
   };
 
-  const card = (item: Item) => {
-    const pending = item.status === 'PENDING';
+  const avatar = (item: Item, size: number) => {
+    const name = item.renterName || 'Khách thuê';
+    return item.renterAvatarUrl ? (
+      <Avatar uri={item.renterAvatarUrl} name={name} size={size} />
+    ) : (
+      <View
+        style={{ width: size, height: size }}
+        className="items-center justify-center rounded-full bg-primary-soft">
+        <Text className="text-sm font-extrabold text-primary">{initials(name) || 'K'}</Text>
+      </View>
+    );
+  };
+
+  const badge = (item: Item) => {
+    const deadline = formatDeadline(item.respondBy, Date.now());
     const pill = statusPill(item.status, viewer);
+    return item.status === 'PENDING' && deadline.left ? (
+      <Badge tone="warning" icon="time-outline">
+        {deadline.left}
+      </Badge>
+    ) : (
+      <Badge tone={pill.tone}>{pill.label}</Badge>
+    );
+  };
+
+  // Compact row: who/what, proposed price and status. The full proposal and its actions open in a sheet.
+  const row = (item: Item) => {
+    const delta = priceDelta(item.currentListingPrice, item.proposedAmount);
+    const highlighted = item.id === highlightId;
+    const title = landlord ? item.renterName || 'Khách thuê' : item.listingTitle;
+    return (
+      <Pressable
+        key={item.id}
+        onPress={() => setOpenId(item.id)}
+        accessibilityRole="button"
+        accessibilityLabel={`${title}, đề xuất ${formatMillion(item.proposedAmount)} mỗi tháng. Xem chi tiết`}
+        className={`min-h-14 flex-row items-center gap-3 rounded-xl border bg-surface px-3 py-2.5 active:opacity-80 ${highlighted ? 'border-primary' : 'border-border'}`}>
+        {landlord ? avatar(item, 36) : <Thumbnail uri={item.listingThumbnailUrl} />}
+        <View className="min-w-0 flex-1">
+          <View className="flex-row items-center gap-1">
+            <Text numberOfLines={1} className="shrink text-sm font-semibold text-foreground">
+              {title}
+            </Text>
+            {landlord && item.renterVerified ? (
+              <Icon name="shield-checkmark" size={14} className="text-success" />
+            ) : null}
+          </View>
+          <Text numberOfLines={1} className="text-sm text-muted-foreground">
+            Đề xuất{' '}
+            <Text className="font-bold text-foreground">{formatMillion(item.proposedAmount)}</Text>
+            /tháng{delta.text ? ` · ${delta.text}` : ''}
+          </Text>
+        </View>
+        {badge(item)}
+        <Icon name="chevron-forward" size={16} className="text-muted-foreground" />
+      </Pressable>
+    );
+  };
+
+  const detail = (item: Item) => {
+    const pending = item.status === 'PENDING';
     const delta = priceDelta(item.currentListingPrice, item.proposedAmount);
     const deadline = formatDeadline(item.respondBy, Date.now());
     const name = item.renterName || 'Khách thuê';
-    const highlighted = item.id === highlightId;
     return (
-      <View
-        key={item.id}
-        className={`gap-3 rounded-xl border bg-surface p-4 ${highlighted ? 'border-primary' : 'border-border'}`}>
+      <View className="gap-4">
+        <View className="flex-row items-center gap-3">
+          <Thumbnail uri={item.listingThumbnailUrl} />
+          <Text numberOfLines={2} className="min-w-0 flex-1 text-sm font-semibold text-foreground">
+            {item.listingTitle}
+          </Text>
+        </View>
         {landlord ? (
           <View className="flex-row items-center gap-3">
-            {item.renterAvatarUrl ? (
-              <Avatar uri={item.renterAvatarUrl} name={name} size={40} />
-            ) : (
-              <View className="h-10 w-10 items-center justify-center rounded-full bg-primary-soft">
-                <Text className="text-sm font-extrabold text-primary">{initials(name) || 'K'}</Text>
-              </View>
-            )}
+            {avatar(item, 40)}
             <View className="min-w-0 flex-1 gap-1">
               <Text numberOfLines={1} className="text-sm font-semibold text-foreground">
                 {name}
@@ -247,16 +305,7 @@ export default function NegotiationList({
               ) : null}
             </View>
           </View>
-        ) : (
-          <View className="flex-row items-center gap-3">
-            <Thumbnail uri={item.listingThumbnailUrl} />
-            <Text
-              numberOfLines={2}
-              className="min-w-0 flex-1 text-sm font-semibold text-foreground">
-              {item.listingTitle}
-            </Text>
-          </View>
-        )}
+        ) : null}
         <Text className="text-sm text-muted-foreground">
           Giá tin <Text className="line-through">{formatMillion(item.currentListingPrice)}</Text>
           {' → '}Đề xuất{' '}
@@ -265,13 +314,7 @@ export default function NegotiationList({
         </Text>
         <View className="flex-row flex-wrap gap-2">
           {delta.text ? <Badge tone="info">{delta.text}</Badge> : null}
-          {pending && deadline.left ? (
-            <Badge tone="warning" icon="time-outline">
-              {deadline.left}
-            </Badge>
-          ) : (
-            <Badge tone={pill.tone}>{pill.label}</Badge>
-          )}
+          {badge(item)}
         </View>
         {item.message ? (
           <View className="gap-1 rounded-lg border-l-2 border-border bg-muted p-2.5">
@@ -287,48 +330,53 @@ export default function NegotiationList({
         {pending && deadline.text ? (
           <Text className="text-xs text-muted-foreground">{deadline.text}</Text>
         ) : null}
-        {pending ? (
-          <View className="flex-row justify-end gap-2">
-            {landlord ? (
-              <>
-                {onOpenChat ? (
-                  <ActionButton
-                    label="Nhắn tin"
-                    variant="secondary"
-                    onClick={() => onOpenChat(item)}
-                    className="flex-1"
-                  />
-                ) : null}
-                <ActionButton
-                  label="Từ chối"
-                  variant="secondary"
-                  disabled={busyId !== null}
-                  onClick={() => void reject(item)}
-                  className="flex-1"
-                />
-                <ActionButton
-                  label="Chấp nhận"
-                  disabled={busyId !== null}
-                  busy={busyId === item.id}
-                  onClick={() => void accept(item)}
-                  className="flex-1"
-                />
-              </>
-            ) : (
-              <ActionButton
-                label="Hủy đề xuất"
-                variant="secondary"
-                disabled={busyId !== null}
-                busy={busyId === item.id}
-                onClick={() => void cancel(item)}
-                className="grow"
-              />
-            )}
-          </View>
-        ) : null}
       </View>
     );
   };
+
+  const actions = (item: Item) =>
+    item.status !== 'PENDING' ? null : (
+      <View className="flex-row gap-2">
+        {landlord ? (
+          <>
+            {onOpenChat ? (
+              <ActionButton
+                label="Nhắn tin"
+                variant="secondary"
+                onClick={() => {
+                  setOpenId(null);
+                  onOpenChat(item);
+                }}
+                className="flex-1"
+              />
+            ) : null}
+            <ActionButton
+              label="Từ chối"
+              variant="secondary"
+              disabled={busyId !== null}
+              onClick={() => void reject(item)}
+              className="flex-1"
+            />
+            <ActionButton
+              label="Chấp nhận"
+              disabled={busyId !== null}
+              busy={busyId === item.id}
+              onClick={() => void accept(item)}
+              className="flex-1"
+            />
+          </>
+        ) : (
+          <ActionButton
+            label="Hủy đề xuất"
+            variant="secondary"
+            disabled={busyId !== null}
+            busy={busyId === item.id}
+            onClick={() => void cancel(item)}
+            className="grow"
+          />
+        )}
+      </View>
+    );
 
   // The linked proposal goes first on its own sub-tab, whatever page is open; a fresher copy from the page wins.
   const pinned =
@@ -336,6 +384,9 @@ export default function NegotiationList({
       ? (items.find((item) => item.id === linked.id) ?? linked)
       : null;
   const shown = pinned ? [pinned, ...items.filter((item) => item.id !== pinned.id)] : items;
+  const opened = openId
+    ? (shown.find((item) => item.id === openId) ?? (linked?.id === openId ? linked : null))
+    : null;
 
   // Landlord view groups proposals by listing; items arrive newest first.
   const groups = landlord
@@ -412,7 +463,7 @@ export default function NegotiationList({
                     </Text>
                   </View>
                 ) : null}
-                {group.map(card)}
+                {group.map(row)}
               </View>
             );
           })}
@@ -439,6 +490,15 @@ export default function NegotiationList({
           ) : null}
         </View>
       )}
+      {opened ? (
+        <ModalShell
+          title="Chi tiết đề xuất giá"
+          icon="cash-outline"
+          onClose={() => setOpenId(null)}
+          footer={actions(opened)}>
+          {detail(opened)}
+        </ModalShell>
+      ) : null}
     </View>
   );
 }
