@@ -245,7 +245,7 @@ export default function NegotiationList({
   };
 
   // Compact row: who/what, proposed price and status. The full proposal and its actions open in a sheet.
-  const row = (item: Item) => {
+  const row = (item: Item, index: number) => {
     const delta = priceDelta(item.currentListingPrice, item.proposedAmount);
     const highlighted = item.id === highlightId;
     const title = landlord ? item.renterName || 'Khách thuê' : item.listingTitle;
@@ -255,7 +255,7 @@ export default function NegotiationList({
         onPress={() => setOpenId(item.id)}
         accessibilityRole="button"
         accessibilityLabel={`${title}, đề xuất ${formatMillion(item.proposedAmount)} mỗi tháng. Xem chi tiết`}
-        className={`min-h-14 flex-row items-center gap-3 rounded-xl border bg-surface px-3 py-2.5 active:opacity-80 ${highlighted ? 'border-primary' : 'border-border'}`}>
+        className={`min-h-14 flex-row items-center gap-3 px-3 py-3 active:opacity-80 ${index > 0 ? 'border-t border-border' : ''} ${highlighted ? 'bg-primary-soft' : ''}`}>
         {landlord ? avatar(item, 36) : <Thumbnail uri={item.listingThumbnailUrl} />}
         <View className="min-w-0 flex-1">
           <View className="flex-row items-center gap-1">
@@ -452,15 +452,18 @@ export default function NegotiationList({
         <View className="gap-4">
           {groups.map((group) => {
             return (
-              <View key={group[0].listingId} className="gap-2">
+              <View
+                key={group[0].listingId}
+                className="overflow-hidden rounded-xl border border-border bg-surface">
                 {landlord ? (
-                  <View className="flex-row items-center gap-3">
+                  <View className="flex-row items-center gap-3 border-b border-border bg-muted px-3 py-2.5">
                     <Thumbnail uri={group[0].listingThumbnailUrl} />
                     <Text
                       numberOfLines={2}
                       className="min-w-0 flex-1 text-sm font-semibold text-foreground">
                       {group[0].listingTitle}
                     </Text>
+                    <Text className="text-xs text-muted-foreground">{group.length} đề xuất</Text>
                   </View>
                 ) : null}
                 {group.map(row)}
