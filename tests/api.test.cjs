@@ -931,6 +931,19 @@ test('notification badges, dates and chat exclusion follow the web rules', () =>
   assert.equal(tag('LISTING', 'LISTING_STATUS_CHANGED', { status: 'HIDDEN' }), 'Đã ẩn');
   assert.equal(tag('LISTING', 'UNKNOWN'), 'Tin đăng');
   assert.equal(tag('PAYMENT', 'toString'), 'Thanh toán');
+  assert.equal(tag('PRICE_NEGOTIATION', 'PRICE_NEGOTIATION_SUBMITTED'), 'Đề xuất giá');
+  assert.equal(tag('NOT_A_CATEGORY', 'X'), 'Hệ thống');
+  assert.equal(
+    n.getNotificationRecipientSideLabel({
+      category: 'PRICE_NEGOTIATION',
+      metadata: { recipientSide: 'RENTER' },
+    }),
+    'Vai trò người thuê'
+  );
+  assert.equal(
+    n.notificationTarget('/dashboard/rental-requests/my-requests?negotiationId=n1').section,
+    'tenant-requests'
+  );
   assert.equal(n.formatNotificationDate('2026-11-03T09:05:00'), '03/11/2026 09:05');
   assert.equal(n.isNotificationUnread({ readAt: null }), true);
   assert.equal(n.isVisibleNotification({ category: 'CHAT' }), false);

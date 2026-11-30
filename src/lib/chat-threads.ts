@@ -25,6 +25,7 @@ export function dedupeConversationsByParticipant(
     return {
       ...latest,
       id: preferred?.id ?? latest.id,
+      siblingIds: group.map((item) => item.id),
       unreadCount: group.reduce((total, item) => total + (item.unreadCount || 0), 0),
     };
   });
@@ -49,4 +50,30 @@ export function chatMessageCaption({ content, attachments }: ChatMessage): strin
       : content;
   }
   return content === `Đã gửi ${attachments.length} tệp đính kèm` ? '' : content;
+}
+
+export const DELETE_CONVERSATION_CONFIRM =
+  'Xóa cuộc trò chuyện này khỏi tài khoản của bạn? Người kia vẫn giữ lại cuộc trò chuyện của họ. Bạn sẽ nhận lại cuộc trò chuyện nếu họ nhắn tin mới (không kèm tin cũ).';
+
+// Deletes every legacy row of the thread (same grouping as web: same participant). Rows that fail stay.
+export async function deleteConversationThread(
+  conversation: ChatConversation,
+  remove: (id: string) => Promise<unknown>
+): Promise<{ deleted: string[]; failed: string[]; error?: unknown }> {
+  const ids = conversation.siblingIds?.length ? conversation.siblingIds : [conversation.id];
+  const results = await Promise.allSettled(ids.map(remove));
+  const deleted = ids.filter((_, index) => results[index].status === 'fulfilled');
+  const failed = ids.filter((_, index) => results[index].status === 'rejected');
+  const rejected = results.find((result) => result.status === 'rejected');
+  return { deleted, failed, error: rejected && (rejected as PromiseRejectedResult).reason };
+}
+
+// removedAt: id -> time its deletion finished (Infinity while the request is in flight). A list fetched
+// before that moment is stale and must not bring the row back; a later fetch (new message) may.
+export function dropRemovedConversations(
+  items: ChatConversation[],
+  removedAt: Record<string, number>,
+  fetchStartedAt: number
+): ChatConversation[] {
+  return items.filter((item) => !((removedAt[item.id] ?? -1) >= fetchStartedAt));
 }

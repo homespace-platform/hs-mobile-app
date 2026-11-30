@@ -8,6 +8,7 @@ export const NOTIFICATION_CATEGORIES = [
   'LISTING',
   'APPOINTMENT',
   'RENTAL_REQUEST',
+  'PRICE_NEGOTIATION',
   'CONTRACT',
   'PAYMENT',
   'CHAT',
@@ -48,6 +49,7 @@ export const NOTIFICATION_FILTER_TABS: readonly {
   { id: 'PAYMENT', label: 'Thanh toán' },
   { id: 'APPOINTMENT', label: 'Lịch hẹn' },
   { id: 'RENTAL_REQUEST', label: 'Yêu cầu thuê' },
+  { id: 'PRICE_NEGOTIATION', label: 'Đề xuất giá' },
   { id: 'ACCOUNT', label: 'Tài khoản' },
   { id: 'SYSTEM', label: 'Hệ thống' },
 ];
@@ -58,6 +60,7 @@ const CATEGORY_TAGS: Record<NotificationCategory, string> = {
   PAYMENT: 'Thanh toán',
   APPOINTMENT: 'Lịch hẹn',
   RENTAL_REQUEST: 'Yêu cầu thuê',
+  PRICE_NEGOTIATION: 'Đề xuất giá',
   CHAT: 'Tin nhắn',
   ACCOUNT: 'Tài khoản',
   SYSTEM: 'Hệ thống',
@@ -71,7 +74,11 @@ export type NotificationPreferenceItem = {
 };
 
 // Mirrors hs-web-app EMAIL_ENABLED_CATEGORIES / EMAIL_SETTINGS_NOTES; the effective on/off value comes from the server.
-export const EMAIL_ENABLED_CATEGORIES: readonly NotificationCategory[] = ['SYSTEM', 'PAYMENT', 'CONTRACT'];
+export const EMAIL_ENABLED_CATEGORIES: readonly NotificationCategory[] = [
+  'SYSTEM',
+  'PAYMENT',
+  'CONTRACT',
+];
 
 export const EMAIL_SETTINGS_NOTES: Partial<Record<NotificationCategory, string>> = {
   PAYMENT: 'Biên nhận thanh toán luôn được gửi qua email kèm file PDF.',
@@ -103,6 +110,10 @@ export const NOTIFICATION_SETTINGS_META: Record<
     title: 'Yêu cầu thuê',
     description: 'Cập nhật yêu cầu thuê, giữ chỗ, hủy thuê, đổi ngày bắt đầu và tiếp tục thuê',
   },
+  PRICE_NEGOTIATION: {
+    title: 'Đề xuất giá',
+    description: 'Đề xuất giá thuê mới, chấp nhận, từ chối hoặc hết hạn phản hồi',
+  },
   CHAT: {
     title: 'Tin nhắn trao đổi',
     description: 'Thông báo khi có tin nhắn mới từ chủ nhà hoặc khách thuê',
@@ -127,7 +138,9 @@ export function withDefaultPreferences(
   );
   return NOTIFICATION_CATEGORIES.map((category) => {
     const existing = byCategory.get(category);
-    return { category, push: existing?.push ?? true,
+    return {
+      category,
+      push: existing?.push ?? true,
       // SYSTEM email is opt-in (default off); other categories' email is not offered yet.
       email: existing?.email ?? category !== 'SYSTEM',
     };
@@ -335,7 +348,12 @@ export function getNotificationTag(
 export function getNotificationRecipientSideLabel(
   item: Pick<NotificationItem, 'category' | 'metadata'>
 ) {
-  if (item.category !== 'APPOINTMENT' && item.category !== 'RENTAL_REQUEST') return null;
+  if (
+    item.category !== 'APPOINTMENT' &&
+    item.category !== 'RENTAL_REQUEST' &&
+    item.category !== 'PRICE_NEGOTIATION'
+  )
+    return null;
   if (item.metadata?.recipientSide === 'OWNER') return 'Vai trò chủ nhà';
   if (item.metadata?.recipientSide === 'RENTER') return 'Vai trò người thuê';
   return null;

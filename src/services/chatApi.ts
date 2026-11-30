@@ -14,6 +14,8 @@ export type RelatedListing = {
 
 export type ChatConversation = {
   id: string;
+  /** Ids of every legacy row of this participant (set by dedupeConversationsByParticipant). */
+  siblingIds?: string[];
   participantId: string;
   participantName?: string;
   participantAvatar?: string;
@@ -134,4 +136,9 @@ export async function updateParticipantRole(conversationId: string, role: 'TENAN
     { role }
   );
   return response.data.result;
+}
+
+// Removes the conversation for the caller only; 204 and idempotent.
+export async function deleteConversation(conversationId: string) {
+  await axiosClient.delete(`/api/v1/chat/conversations/${encodeURIComponent(conversationId)}`);
 }

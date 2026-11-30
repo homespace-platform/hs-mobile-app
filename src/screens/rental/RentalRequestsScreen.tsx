@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDialog } from '@/components/AppDialog';
 import Icon from '@/components/Icon';
+import NegotiationList from '@/components/negotiation/NegotiationList';
 import RentalDepositQuickViewModal from '@/components/rental/onboarding/RentalDepositQuickViewModal';
 import RentalPaymentModal from '@/components/rental/onboarding/RentalPaymentModal';
 import RentalStartChangeQuickModal from '@/components/rental/onboarding/RentalStartChangeQuickModal';
@@ -331,6 +332,7 @@ export default function RentalRequestsScreen({
             ) : null}
           </View>
         )}
+        <NegotiationList mode={mode} />
       </ScrollView>
 
       {depositQuickTarget ? (

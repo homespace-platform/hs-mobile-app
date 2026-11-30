@@ -21,6 +21,7 @@ const ICONS: Record<NotificationCategory, IconName> = {
   LISTING: 'business-outline',
   APPOINTMENT: 'calendar-outline',
   RENTAL_REQUEST: 'key-outline',
+  PRICE_NEGOTIATION: 'pricetag-outline',
   CONTRACT: 'document-text-outline',
   PAYMENT: 'card-outline',
   CHAT: 'chatbubble-ellipses-outline',
@@ -35,6 +36,7 @@ const TAG_TONES: Record<NotificationCategory, string> = {
   APPOINTMENT: 'bg-warning-soft text-warning',
   CONTRACT: 'bg-primary-soft text-primary',
   RENTAL_REQUEST: 'bg-primary-soft text-primary',
+  PRICE_NEGOTIATION: 'bg-warning-soft text-warning',
   LISTING: 'bg-primary-soft text-primary',
   CHAT: 'bg-primary-soft text-primary',
 };

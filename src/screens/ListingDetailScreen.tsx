@@ -492,6 +492,8 @@ export default function ListingDetailScreen({
                   status={property.status}
                   publicListing={extras.publicListing}
                   isNegotiable={extras.isNegotiable}
+                  listingId={property.id}
+                  listingPrice={Math.round(property.priceMillion * 1_000_000)}
                   isOwner={isOwnerView}
                   rentalRequest={rentalRequest}
                   hasActiveBooking={hasActiveBooking}

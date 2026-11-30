@@ -27,6 +27,7 @@ import ChatImageViewer, { ChatImageThumbnail } from '@/components/chat/ChatImage
 import { useChatCalls } from '@/components/chat/ChatCallProvider';
 import BottomTabBar, { type MainTab } from '@/components/BottomTabBar';
 import {
+  deleteConversation,
   listConversations,
   listMessages,
   markConversationRead,
@@ -39,7 +40,10 @@ import {
 } from '@/services/chatApi';
 import {
   chatMessageCaption,
+  DELETE_CONVERSATION_CONFIRM,
   dedupeConversationsByParticipant,
+  deleteConversationThread,
+  dropRemovedConversations,
   shouldAttachPendingListing,
 } from '@/lib/chat-threads';
 import {
@@ -185,16 +189,22 @@ export default function MessagesScreen({
   const conversationsRef = useRef(conversations);
   conversationsRef.current = conversations;
   const lastLoadAt = useRef(0);
+  const removedAt = useRef<Record<string, number>>({});
 
   const load = useCallback(async (refresh = false) => {
-    lastLoadAt.current = Date.now();
+    const startedAt = (lastLoadAt.current = Date.now());
     if (refresh) setRefreshing(true);
     else setLoading(true);
     setError(null);
     try {
       const [currentProfile, items] = await Promise.all([getUserProfileApi(), listConversations()]);
       setProfile(currentProfile);
-      setConversations(dedupeConversationsByParticipant(items, initialIdRef.current));
+      setConversations(
+        dedupeConversationsByParticipant(
+          dropRemovedConversations(items, removedAt.current, startedAt),
+          initialIdRef.current
+        )
+      );
       if (refresh) setProfileRefreshVersion((version) => version + 1);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Không tải được cuộc trò chuyện');
@@ -230,10 +240,10 @@ export default function MessagesScreen({
   // Silent reload (no spinner) used by chat pushes, socket reconnects and the polling fallback.
   const selectedIdRef = useRef(selectedId);
   const quietRefresh = useCallback(async () => {
-    lastLoadAt.current = Date.now();
+    const startedAt = (lastLoadAt.current = Date.now());
     try {
       const items = dedupeConversationsByParticipant(
-        await listConversations(),
+        dropRemovedConversations(await listConversations(), removedAt.current, startedAt),
         selectedIdRef.current ?? initialIdRef.current
       );
       const openId = selectedIdRef.current;
@@ -261,6 +271,48 @@ export default function MessagesScreen({
     return () => clearInterval(timer);
   }, [quietRefresh]);
 
+  // Drops the row and closes the thread if it is open; shared by the local action and the socket event.
+  const removeLocally = useCallback((ids: string[]) => {
+    for (const id of ids) removedAt.current[id] = Date.now();
+    setConversations((current) => current.filter((item) => !ids.includes(item.id)));
+    if (selectedIdRef.current && ids.includes(selectedIdRef.current)) {
+      selectedIdRef.current = null;
+      setSelectedId(null);
+      setViewer(null);
+    }
+  }, []);
+
+  function confirmDelete(conversation: ChatConversation) {
+    showDialog('Xóa cuộc trò chuyện', DELETE_CONVERSATION_CONFIRM, [
+      {
+        text: 'Xóa',
+        style: 'destructive',
+        onPress: () => {
+          const ids = conversation.siblingIds ?? [conversation.id];
+          for (const id of ids) removedAt.current[id] = Infinity;
+          deleteConversationThread(conversation, deleteConversation).then(
+            ({ deleted, failed, error: deleteError }) => {
+              for (const id of failed) delete removedAt.current[id];
+              if (!failed.length) {
+                removeLocally(deleted);
+                showDialog('Đã xóa', 'Đã xóa cuộc trò chuyện khỏi tài khoản của bạn.');
+                return;
+              }
+              // Keep the rows that failed: drop only what was deleted, then reload the real state.
+              for (const id of deleted) removedAt.current[id] = Date.now();
+              void quietRefresh();
+              showDialog(
+                'Không thể xóa',
+                deleteError instanceof Error ? deleteError.message : 'Không thể xóa cuộc trò chuyện'
+              );
+            }
+          );
+        },
+      },
+      { text: 'Hủy', style: 'cancel' },
+    ]);
+  }
+
   // Realtime chat (Gateway chat socket): new messages update the list/unread count and the open thread.
   const myId = profile?.id;
   useEffect(
@@ -269,6 +321,11 @@ export default function MessagesScreen({
         if (event === 'connect' || event === 'chat:refresh') {
           if (Date.now() - lastLoadAt.current < 1500) return;
           void quietRefresh();
+          return;
+        }
+        if (event === 'chat:conversation:deleted') {
+          const id = (payload as { conversationId?: unknown } | undefined)?.conversationId;
+          if (typeof id === 'string') removeLocally([id]);
           return;
         }
         if (event !== 'chat:message') return;
@@ -296,7 +353,7 @@ export default function MessagesScreen({
         if (result.markRead)
           void markConversationRead(message.conversationId).catch(() => undefined);
       }),
-    [load, myId, quietRefresh, selectedId]
+    [load, myId, quietRefresh, removeLocally, selectedId]
   );
 
   const selected = conversations.find((conversation) => conversation.id === selectedId) ?? null;
@@ -623,6 +680,13 @@ export default function MessagesScreen({
                 className="h-11 w-11 items-center justify-center rounded-full bg-primary-soft">
                 <Ionicons name="information-circle-outline" size={23} className="text-primary" />
               </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Xóa cuộc trò chuyện"
+                onPress={() => confirmDelete(selected)}
+                className="h-11 w-11 items-center justify-center rounded-full bg-danger-soft">
+                <Ionicons name="trash-outline" size={21} className="text-danger" />
+              </Pressable>
             </View>
           </View>
 
@@ -904,7 +968,9 @@ export default function MessagesScreen({
             <Pressable
               key={conversation.id}
               onPress={() => openConversation(conversation)}
-              className="mx-3 flex-row items-center rounded-2xl px-3 py-4 active:bg-surface">
+              onLongPress={() => confirmDelete(conversation)}
+              accessibilityHint="Nhấn giữ để xóa cuộc trò chuyện"
+              className="mx-3 min-h-11 flex-row items-center rounded-2xl px-3 py-4 active:bg-surface">
               <Avatar
                 uri={conversation.participantAvatar}
                 name={conversationName(conversation)}

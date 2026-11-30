@@ -5,14 +5,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import Avatar from '@/components/Avatar';
 import ChatImageViewer, { ChatImageThumbnail } from '@/components/chat/ChatImageViewer';
+import { useDialog } from '@/components/AppDialog';
 import {
+  deleteConversation,
   listMessages,
   updateParticipantRole,
   type ChatConversation,
   type ChatMessage,
 } from '@/services/chatApi';
 import PresenceLabel from '@/components/PresenceLabel';
-import { chatMessageCaption } from '@/lib/chat-threads';
+import {
+  chatMessageCaption,
+  DELETE_CONVERSATION_CONFIRM,
+  deleteConversationThread,
+} from '@/lib/chat-threads';
 import { useChatPresence } from '@/lib/use-chat-presence';
 import { useChatParticipantProfiles } from '@/lib/use-chat-participant-profiles';
 
@@ -40,6 +46,7 @@ export default function ConversationDetailScreen({
     ...initialConversation,
     ...profiles[initialConversation.participantId],
   };
+  const showDialog = useDialog();
   const [role, setRole] = useState(conversation.participantRole);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,6 +116,33 @@ export default function ConversationDetailScreen({
     } finally {
       setSaving(false);
     }
+  }
+
+  function confirmDelete() {
+    showDialog('Xóa cuộc trò chuyện', DELETE_CONVERSATION_CONFIRM, [
+      {
+        text: 'Xóa',
+        style: 'destructive',
+        onPress: () => {
+          deleteConversationThread(conversation, deleteConversation).then(
+            ({ failed, error: deleteError }) => {
+              if (failed.length) {
+                showDialog(
+                  'Không thể xóa',
+                  deleteError instanceof Error
+                    ? deleteError.message
+                    : 'Không thể xóa cuộc trò chuyện'
+                );
+                return;
+              }
+              onBack(); // The list reloads from the server, which no longer returns it.
+              showDialog('Đã xóa', 'Đã xóa cuộc trò chuyện khỏi tài khoản của bạn.');
+            }
+          );
+        },
+      },
+      { text: 'Hủy', style: 'cancel' },
+    ]);
   }
 
   if (historyMode) {
@@ -313,6 +347,15 @@ export default function ConversationDetailScreen({
           </View>
           {error ? <Text className="mt-3 text-xs text-danger">{error}</Text> : null}
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Xóa cuộc trò chuyện"
+          onPress={confirmDelete}
+          className="mt-5 min-h-11 flex-row items-center justify-center rounded-2xl bg-danger-soft p-4">
+          <Ionicons name="trash-outline" size={21} className="text-danger" />
+          <Text className="ml-2 font-bold text-danger">Xóa cuộc trò chuyện</Text>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );

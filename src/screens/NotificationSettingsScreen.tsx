@@ -41,6 +41,7 @@ const ICONS: Record<NotificationCategory, IconName> = {
   LISTING: 'business-outline',
   APPOINTMENT: 'calendar-outline',
   RENTAL_REQUEST: 'key-outline',
+  PRICE_NEGOTIATION: 'pricetag-outline',
   CONTRACT: 'shield-checkmark-outline',
   PAYMENT: 'card-outline',
   CHAT: 'chatbubble-outline',

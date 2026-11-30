@@ -9,18 +9,23 @@ import {
   RENTAL_HOLD_DURATION_LABEL,
   runRentalCta,
 } from '@/components/rental/requests/logic';
+import NegotiateModal from '@/components/negotiation/NegotiateModal';
 import { startKyc } from '@/lib/kyc/client';
 import { PERMISSIONS } from '@/lib/permissions';
+import { formatVnd, timeLeftText, type PriceNegotiationResponse } from '@/lib/price-negotiation';
+import { getApiErrorMessage } from '@/lib/rental/apiError';
 import { useFeatureGate } from '@/lib/use-feature-gate';
+import { cancelNegotiation, getMyNegotiationForListing } from '@/services/priceNegotiationApi';
 import { getUserProfileApi } from '@/services/userApi';
 import type { RentalRequestResponse } from '@/types/rental/rental-request.type';
 
-// Visitor call-to-action block of the web overview card. As on web, the negotiation button only
-// opens a dialog.
+// Visitor call-to-action block of the web overview card.
 export default function ContactCta({
   status,
   publicListing,
   isNegotiable,
+  listingId,
+  listingPrice,
   isOwner,
   rentalRequest,
   hasActiveBooking,
@@ -34,6 +39,9 @@ export default function ContactCta({
   status?: string;
   publicListing: boolean;
   isNegotiable: boolean;
+  listingId: string;
+  /** Monthly price in VND. */
+  listingPrice: number;
   isOwner: boolean;
   rentalRequest: RentalRequestResponse | null;
   hasActiveBooking: boolean;
@@ -54,6 +62,11 @@ export default function ContactCta({
   const cta = ctaState(rentalRequest?.status, status);
   const [checkingKyc, setCheckingKyc] = useState(false);
   const [checkingRental, setCheckingRental] = useState(false);
+  const [negotiation, setNegotiation] = useState<PriceNegotiationResponse | null>(null);
+  const [negotiateOpen, setNegotiateOpen] = useState(false);
+  const [cancellingOffer, setCancellingOffer] = useState(false);
+  const showNegotiation = isNegotiable && publicListing && !isOwner;
+  const pendingOffer = negotiation?.status === 'PENDING' ? negotiation : null;
   const checking = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -62,6 +75,44 @@ export default function ContactCta({
       mounted.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!showNegotiation) return;
+    let active = true;
+    getMyNegotiationForListing(listingId)
+      .then((row) => active && setNegotiation(row))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [showNegotiation, listingId]);
+
+  async function openNegotiation() {
+    if (checking.current) return;
+    checking.current = true;
+    const kyc = await checkKyc(getUserProfileApi);
+    checking.current = false;
+    if (!mounted.current) return;
+    if (kyc === 'verified') return setNegotiateOpen(true);
+    explainKyc(kyc);
+  }
+
+  async function cancelOffer() {
+    if (!pendingOffer || cancellingOffer) return;
+    setCancellingOffer(true);
+    try {
+      await cancelNegotiation(pendingOffer.id);
+      if (mounted.current) setNegotiation(null);
+      showDialog('Thành công', 'Đã hủy đề xuất giá.', undefined, 'success');
+    } catch (error) {
+      showDialog(
+        'Thông báo',
+        getApiErrorMessage(error, 'Chưa hủy được đề xuất. Vui lòng thử lại.')
+      );
+    } finally {
+      if (mounted.current) setCancellingOffer(false);
+    }
+  }
 
   async function openBooking() {
     if (checking.current || !bookGate.guard()) return;
@@ -206,14 +257,11 @@ export default function ContactCta({
             {hasActiveBooking ? 'Lịch xem của bạn' : 'Đặt lịch xem'}
           </Text>
         </Pressable>
-        {isNegotiable && publicListing ? (
+        {showNegotiation && !pendingOffer ? (
           <Pressable
-            onPress={() =>
-              isOwner
-                ? ownerNotice('Bạn là chủ bài đăng này, không thể tự thương lượng.')
-                : showDialog('Thông báo', 'Tính năng Thương lượng đang được kết nối!')
-            }
+            onPress={() => void openNegotiation()}
             accessibilityRole="button"
+            accessibilityHint="Đề xuất giá thuê, tiền cọc hoặc các điều khoản mong muốn"
             className="min-h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2.5">
             <Icon name="cash-outline" size={16} className="text-muted-foreground" />
             <Text numberOfLines={1} className="text-sm font-bold text-foreground">
@@ -222,6 +270,33 @@ export default function ContactCta({
           </Pressable>
         ) : null}
       </View>
+
+      {showNegotiation && pendingOffer ? (
+        <View className="gap-2 rounded-xl border border-primary bg-primary-soft p-3">
+          <Text className="text-sm text-foreground">
+            Bạn đã gửi đề xuất{' '}
+            <Text className="font-bold">{formatVnd(pendingOffer.proposedAmount)}</Text> - đang chờ
+            chủ nhà
+            {pendingOffer.respondBy
+              ? `, hết hạn lúc ${new Date(pendingOffer.respondBy).toLocaleString('vi-VN')}`
+              : ''}
+            .
+          </Text>
+          {pendingOffer.respondBy ? (
+            <Text className="text-xs text-muted-foreground">
+              {timeLeftText(pendingOffer.respondBy, Date.now())}
+            </Text>
+          ) : null}
+          <Pressable
+            onPress={() => void cancelOffer()}
+            disabled={cancellingOffer}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: cancellingOffer, busy: cancellingOffer }}
+            className="min-h-11 w-full items-center justify-center rounded-xl border border-border bg-surface px-3">
+            <Text className="text-sm font-semibold text-foreground">Hủy đề xuất</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <Pressable
         onPress={onChat}
@@ -238,6 +313,14 @@ export default function ContactCta({
           {chatting ? 'Đang mở...' : 'Nhắn tin với chủ nhà'}
         </Text>
       </Pressable>
+      {negotiateOpen ? (
+        <NegotiateModal
+          listingId={listingId}
+          price={listingPrice}
+          onClose={() => setNegotiateOpen(false)}
+          onCreated={setNegotiation}
+        />
+      ) : null}
     </View>
   );
 }
