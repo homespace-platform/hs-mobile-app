@@ -244,36 +244,53 @@ export default function NegotiationList({
     );
   };
 
-  // Compact row: who/what, proposed price and status. The full proposal and its actions open in a sheet.
-  const row = (item: Item, index: number) => {
+  // One card per proposal: listing, proposed price and status (plus the renter for a landlord). Details and actions open in a sheet.
+  const row = (item: Item) => {
     const delta = priceDelta(item.currentListingPrice, item.proposedAmount);
     const highlighted = item.id === highlightId;
-    const title = landlord ? item.renterName || 'Khách thuê' : item.listingTitle;
+    const name = item.renterName || 'Khách thuê';
     return (
       <Pressable
         key={item.id}
         onPress={() => setOpenId(item.id)}
         accessibilityRole="button"
-        accessibilityLabel={`${title}, đề xuất ${formatMillion(item.proposedAmount)} mỗi tháng. Xem chi tiết`}
-        className={`min-h-14 flex-row items-center gap-3 px-3 py-3 active:opacity-80 ${index > 0 ? 'border-t border-border' : ''} ${highlighted ? 'bg-primary-soft' : ''}`}>
-        {landlord ? avatar(item, 36) : <Thumbnail uri={item.listingThumbnailUrl} />}
-        <View className="min-w-0 flex-1">
-          <View className="flex-row items-center gap-1">
-            <Text numberOfLines={1} className="shrink text-sm font-semibold text-foreground">
-              {title}
-            </Text>
-            {landlord && item.renterVerified ? (
-              <Icon name="shield-checkmark" size={14} className="text-success" />
-            ) : null}
-          </View>
-          <Text numberOfLines={1} className="text-sm text-muted-foreground">
-            Đề xuất{' '}
-            <Text className="font-bold text-foreground">{formatMillion(item.proposedAmount)}</Text>
-            /tháng{delta.text ? ` · ${delta.text}` : ''}
+        accessibilityLabel={`${item.listingTitle}, đề xuất ${formatMillion(item.proposedAmount)} mỗi tháng${landlord ? ` từ ${name}` : ''}. Xem chi tiết`}
+        className={`gap-3 rounded-xl border bg-surface p-3 active:opacity-80 ${highlighted ? 'border-primary' : 'border-border'}`}>
+        <View className="flex-row items-start gap-3">
+          <Thumbnail uri={item.listingThumbnailUrl} />
+          <Text numberOfLines={2} className="min-w-0 flex-1 text-sm font-semibold text-foreground">
+            {item.listingTitle}
           </Text>
         </View>
-        {badge(item)}
-        <Icon name="chevron-forward" size={16} className="text-muted-foreground" />
+        <View className="flex-row items-end justify-between gap-2">
+          <View className="min-w-0 shrink">
+            <Text className="text-xs text-muted-foreground">Đề xuất</Text>
+            <Text className="text-sm text-foreground">
+              <Text className="text-base font-bold">{formatMillion(item.proposedAmount)}</Text>
+              /tháng
+              {delta.text ? (
+                <Text className="text-xs font-semibold text-primary">{`  ${delta.text}`}</Text>
+              ) : null}
+            </Text>
+          </View>
+          {badge(item)}
+        </View>
+        <View className="flex-row items-center gap-2 border-t border-border pt-2.5">
+          {landlord ? (
+            <>
+              {avatar(item, 24)}
+              <Text numberOfLines={1} className="shrink text-xs font-medium text-foreground">
+                {name}
+              </Text>
+              {item.renterVerified ? (
+                <Icon name="shield-checkmark" size={14} className="text-success" />
+              ) : null}
+            </>
+          ) : (
+            <Text className="text-xs text-muted-foreground">Xem chi tiết</Text>
+          )}
+          <Icon name="chevron-forward" size={16} className="ml-auto text-muted-foreground" />
+        </View>
       </Pressable>
     );
   };
@@ -388,18 +405,6 @@ export default function NegotiationList({
     ? (shown.find((item) => item.id === openId) ?? (linked?.id === openId ? linked : null))
     : null;
 
-  // Landlord view groups proposals by listing; items arrive newest first.
-  const groups = landlord
-    ? [
-        ...shown
-          .reduce(
-            (map, item) => map.set(item.listingId, [...(map.get(item.listingId) ?? []), item]),
-            new Map<string, Item[]>()
-          )
-          .values(),
-      ]
-    : [shown];
-
   return (
     <View className="gap-3">
       <ScrollView
@@ -450,26 +455,7 @@ export default function NegotiationList({
         </Text>
       ) : (
         <View className="gap-4">
-          {groups.map((group) => {
-            return (
-              <View
-                key={group[0].listingId}
-                className="overflow-hidden rounded-xl border border-border bg-surface">
-                {landlord ? (
-                  <View className="flex-row items-center gap-3 border-b border-border bg-muted px-3 py-2.5">
-                    <Thumbnail uri={group[0].listingThumbnailUrl} />
-                    <Text
-                      numberOfLines={2}
-                      className="min-w-0 flex-1 text-sm font-semibold text-foreground">
-                      {group[0].listingTitle}
-                    </Text>
-                    <Text className="text-xs text-muted-foreground">{group.length} đề xuất</Text>
-                  </View>
-                ) : null}
-                {group.map(row)}
-              </View>
-            );
-          })}
+          {shown.map(row)}
           {totalPages > 1 ? (
             <View
               accessibilityLabel="Phân trang đề xuất giá"
