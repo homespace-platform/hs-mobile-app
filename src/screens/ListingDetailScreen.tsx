@@ -18,6 +18,7 @@ import { OwnListingCard, VisitorOwnerCard } from '@/components/listing-detail/Ow
 import MediaGallery from '@/components/listing-detail/MediaGallery';
 import NearbyPlaces from '@/components/listing-detail/NearbyPlaces';
 import OverviewCard from '@/components/listing-detail/OverviewCard';
+import PriceCompareBlock from '@/components/listing-detail/PriceCompareBlock';
 import {
   AmenitiesSection,
   DescriptionSection,
@@ -484,7 +485,8 @@ export default function ListingDetailScreen({
               property={property}
               metrics={getQuickMetrics(property)}
               highlights={extras.highlights}
-              isNegotiable={extras.isNegotiable}>
+              isNegotiable={extras.isNegotiable}
+              priceSlot={userId && listing ? <PriceCompareBlock listing={listing} /> : null}>
               {showVisitorCta ? (
                 <ContactCta
                   status={property.status}

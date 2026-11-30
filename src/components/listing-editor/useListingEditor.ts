@@ -16,6 +16,7 @@ import {
 import { setLeaveGuard, unlessBusy } from '@/lib/leave-guard';
 import {
   applyCatalog,
+  buildPayloadParams,
   editSubmitConfirm,
   listingLock,
   MAYBE_SAVED_MESSAGE,
@@ -34,6 +35,8 @@ import {
   type PropertyCategoryKey,
 } from '@/lib/listing-form';
 import { createLatest } from '@/lib/listing-latest';
+import { buildCreateListingPayload } from '@/lib/listing-payload';
+import { toPriceRequest } from '@/lib/price-suggestion';
 import {
   listRooms,
   prefillRoomCode,
@@ -62,6 +65,7 @@ import { loadListingEditor, submitListing } from '@/services/listingEditorApi';
 import { getMyMembership, type MembershipView } from '@/services/membershipApi';
 import { getUserProfileApi } from '@/services/userApi';
 
+import type { PriceContext } from './PriceSuggestion';
 import type { NoticeTone } from './ui';
 
 type Loaded = Pick<
@@ -176,7 +180,9 @@ export function useListingEditor({
   // The room's code fills an empty code field once per room and category, never the title. It is not
   // an edit by the owner, so it does not mark the form dirty.
   const roomCode =
-    roomLink && Array.isArray(rooms) ? rooms.find((r) => r.id === roomLink.roomId)?.code : undefined;
+    roomLink && Array.isArray(rooms)
+      ? rooms.find((r) => r.id === roomLink.roomId)?.code
+      : undefined;
   const formReady = Boolean(state);
   const formCategory = state?.basicInfo.category;
   useEffect(() => {
@@ -569,7 +575,10 @@ export function useListingEditor({
     []
   );
 
+  const priceAssist = priceAssistOf(state, data, catalog);
+
   return {
+    priceAssist,
     data,
     state,
     loadError,
@@ -632,5 +641,50 @@ export function useListingEditor({
       else if (route === 'save-first') setQuotaOpen(true);
       else setBuying(addon ? 'addon' : 'plan');
     },
+  };
+}
+
+/** Web ListingEditor priceRequest/priceContext: only for an ENTERED area and a known address. Hint only, never throws. */
+function priceAssistOf(
+  state: ListingFormState | null,
+  data: Loaded | null,
+  catalog: ListingCatalog | null
+) {
+  const none = {
+    request: null,
+    context: { area: 0, hasLocation: false } as PriceContext,
+  };
+  if (!state || !data) return none;
+  const { basicInfo, apartmentDetails, houseDetails, roomDetails } = state;
+  const entered = Number(
+    basicInfo.category === 'apartment'
+      ? apartmentDetails.areaM2
+      : basicInfo.category === 'house'
+        ? houseDetails.totalUsableAreaM2
+        : roomDetails.areaM2
+  );
+  const area = entered > 0 ? entered : 0;
+  const address =
+    basicInfo.branchId || state.addressMode === 'new' ? state.selectedAddress : data.savedAddress;
+  let request: ReturnType<typeof toPriceRequest> = null;
+  let unit: string | null = null;
+  try {
+    const payload = buildCreateListingPayload(
+      buildPayloadParams(state, data.session, catalog, data.savedAddress, 'SAVE_DRAFT', [])
+    );
+    unit = String(payload.pricing.unit);
+    if (area > 0 && address) request = toPriceRequest(payload, address);
+  } catch {
+    // Hint only.
+  }
+  return {
+    request,
+    context: {
+      unit,
+      area,
+      hasLocation: Boolean(address),
+      cityId: address?.cityId,
+      wardId: address?.wardId,
+    } as PriceContext,
   };
 }

@@ -202,6 +202,8 @@ export default function HomeScreen({
         <PriceExplorer
           cityCode={city.code}
           cityName={city.name}
+          wardId={wardId}
+          wardName={ward?.name_with_type}
           onViewPrice={(nextCategory) =>
             onBrowse({
               cityId: city.code,

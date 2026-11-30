@@ -7,6 +7,7 @@ import {
   type PricingData,
 } from '@/lib/listing-form';
 
+import PriceSuggestion, { type PriceContext } from './PriceSuggestion';
 import { CheckRow, IntegerField, Section, SelectField, type SectionProps } from './ui';
 
 // The web has no price ceiling; the shared input needs one.
@@ -19,7 +20,17 @@ const spelled = (value: unknown) => {
     : undefined;
 };
 
-export default function PricingSection({ state, update, errors }: SectionProps) {
+export type PriceAssist = {
+  request: Parameters<typeof PriceSuggestion>[0]['request'];
+  context: PriceContext;
+};
+
+export default function PricingSection({
+  state,
+  update,
+  errors,
+  priceAssist,
+}: SectionProps & { priceAssist?: PriceAssist }) {
   const data = state.pricing;
   const set = (patch: Partial<PricingData>) =>
     update((s) => ({ ...s, pricing: { ...s.pricing, ...patch } }));
@@ -36,6 +47,15 @@ export default function PricingSection({ state, update, errors }: SectionProps) 
           error={errors.priceMonthly}
           onValueChange={(priceMonthly) => set({ priceMonthly })}
         />
+        {priceAssist ? (
+          <PriceSuggestion
+            request={priceAssist.request}
+            context={priceAssist.context}
+            price={Number(data.priceMonthly)}
+            category={state.basicInfo.category.toUpperCase()}
+            onApply={(price) => set({ priceMonthly: String(price) })}
+          />
+        ) : null}
       </Anchor>
       <SelectField
         label="Đơn vị tính giá *"

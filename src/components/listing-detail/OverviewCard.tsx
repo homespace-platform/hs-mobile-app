@@ -32,12 +32,15 @@ export default function OverviewCard({
   metrics,
   highlights,
   isNegotiable,
+  priceSlot,
   children,
 }: {
   property: RentProperty;
   metrics: RentMetric[];
   highlights: string[];
   isNegotiable: boolean;
+  /** Price comparison, rendered right under the price row (web parity). */
+  priceSlot?: ReactNode;
   children?: ReactNode;
 }) {
   const provinceLabel = formatLocationLabel(property.provinceName || property.city);
@@ -94,6 +97,7 @@ export default function OverviewCard({
           </Text>
         ) : null}
       </View>
+      {priceSlot}
 
       <View className="mt-5 flex-row gap-2">
         {metrics.map((metric) => (

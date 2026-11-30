@@ -279,7 +279,7 @@ export default function ListingDraftScreen({
       case 'monthly-expenses':
         return <ExpensesSection {...shared} storedCharges={session.chargeBaseline?.charges} />;
       case 'pricing':
-        return <PricingSection {...shared} />;
+        return <PricingSection {...shared} priceAssist={editor.priceAssist} />;
       case 'location':
         return <LocationSection {...shared} savedAddress={savedAddress} />;
       case 'viewing-schedule':

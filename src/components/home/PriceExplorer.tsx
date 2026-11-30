@@ -1,11 +1,28 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import Icon from '@/components/Icon';
+import AreaPriceResult from '@/components/home/AreaPriceResult';
+import {
+  createRequestGuard,
+  outcomeState,
+  startState,
+  type AreaPriceState,
+} from '@/components/home/area-price-state';
+import { SAMPLE_SIZE } from '@/lib/price-area';
+import { getPublicListingsPage } from '@/services/listingApi';
 
 const CATEGORIES = [
   { label: 'Nhà nguyên căn', value: 'HOUSE' },
   { label: 'Căn hộ chung cư', value: 'APARTMENT' },
   { label: 'Phòng trọ', value: 'ROOM' },
+];
+
+const HIGHLIGHTS = [
+  'Tổng hợp từ giá rao của các tin đang đăng trên HomeSpace',
+  'Lọc theo mức giá, diện tích và nội thất',
+  'Giá rao để tham khảo, có thể thương lượng với chủ nhà',
+  'Cập nhật hằng tháng',
 ];
 
 function AreaMap({ cityName }: { cityName: string }) {
@@ -63,13 +80,46 @@ function AreaMap({ cityName }: { cityName: string }) {
 export default function PriceExplorer({
   cityCode,
   cityName,
+  wardId,
+  wardName,
   onViewPrice,
 }: {
   cityCode: string;
   cityName: string;
+  /** Selected ward (optional); used exactly like web's wardId/wardName. */
+  wardId?: string;
+  wardName?: string;
   onViewPrice: (category: string) => void;
 }) {
   const [category, setCategory] = useState('APARTMENT');
+  const [priceState, setPriceState] = useState<AreaPriceState>({ status: 'idle' });
+  const guard = useRef(createRequestGuard()).current;
+
+  // A result belongs to one category: switching the chip clears it and ignores any answer still on its way.
+  const selectCategory = (value: string) => {
+    guard.invalidate();
+    setCategory(value);
+    setPriceState({ status: 'idle' });
+  };
+
+  const handleViewPrice = async () => {
+    const first = startState(cityCode);
+    setPriceState(first);
+    if (first.status === 'no-area') return;
+    const id = guard.next();
+    try {
+      const page = await getPublicListingsPage({
+        cityId: cityCode,
+        ...(wardId ? { wardId } : {}),
+        category,
+        size: SAMPLE_SIZE,
+        sort: 'newest',
+      });
+      if (guard.isCurrent(id)) setPriceState(outcomeState(page));
+    } catch {
+      if (guard.isCurrent(id)) setPriceState(outcomeState(null));
+    }
+  };
 
   return (
     <View className="mt-8 px-5">
@@ -86,7 +136,7 @@ export default function PriceExplorer({
           return (
             <Pressable
               key={item.value}
-              onPress={() => setCategory(item.value)}
+              onPress={() => selectCategory(item.value)}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               className={`min-h-11 justify-center rounded-full px-4 ${active ? 'bg-brand' : 'border border-border bg-surface'}`}>
@@ -99,11 +149,25 @@ export default function PriceExplorer({
         })}
       </View>
       <Pressable
-        onPress={() => onViewPrice(category)}
+        onPress={() => void handleViewPrice()}
         accessibilityRole="button"
         className="mt-4 min-h-12 items-center justify-center rounded-xl bg-brand">
         <Text className="font-bold text-on-brand">Xem giá ngay</Text>
       </Pressable>
+      <AreaPriceResult
+        state={priceState}
+        areaLabel={wardName || cityName}
+        categoryLabel={CATEGORIES.find((item) => item.value === category)?.label ?? ''}
+        onViewList={() => onViewPrice(category)}
+      />
+      <View className="mt-6 gap-3">
+        {HIGHLIGHTS.map((text) => (
+          <View key={text} className="flex-row items-start gap-2.5">
+            <Icon name="checkmark-circle" size={16} className="mt-1 text-primary" />
+            <Text className="flex-1 text-sm leading-6 text-foreground">{text}</Text>
+          </View>
+        ))}
+      </View>
       <AreaMap key={cityCode} cityName={cityName} />
     </View>
   );
