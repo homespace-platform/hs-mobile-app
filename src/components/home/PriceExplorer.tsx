@@ -74,11 +74,11 @@ export default function PriceExplorer({
   return (
     <View className="mt-8 px-5">
       <Text className="text-xs font-semibold uppercase tracking-wider text-primary">
-        Giá thị trường
+        Giá rao tham khảo
       </Text>
       <Text className="mt-1 text-xl font-bold text-foreground">Tham khảo giá thuê nhà</Text>
       <Text className="mt-1 text-sm leading-5 text-muted-foreground">
-        Dùng khu vực đã chọn ở trên để xem giá thuê trên HomeSpace
+        Xem các tin đang đăng và giá rao tại khu vực bạn đã chọn ở trên
       </Text>
       <View className="mt-4 flex-row flex-wrap gap-2">
         {CATEGORIES.map((item) => {
