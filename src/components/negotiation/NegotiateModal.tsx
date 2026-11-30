@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { useDialog } from '@/components/AppDialog';
 import FieldFrame, { inputBoxClass, inputTextClass } from '@/components/rental/shared/FieldFrame';
@@ -12,6 +12,8 @@ import {
   NEGOTIATION_MESSAGE_MAX,
   parseVnd,
   proposalRangeHint,
+  QUICK_PROPOSAL_PERCENTS,
+  quickProposal,
   validateProposal,
   type PriceNegotiationResponse,
 } from '@/lib/price-negotiation';
@@ -95,6 +97,30 @@ export default function NegotiateModal({
         <View className="flex-row justify-between gap-3 rounded-xl border border-border bg-muted p-3">
           <Text className="text-sm text-muted-foreground">Giá hiện tại</Text>
           <Text className="text-sm font-bold text-foreground">{formatVnd(price)}/tháng</Text>
+        </View>
+        <View accessibilityLabel="Đề xuất nhanh" className="flex-row gap-2">
+          {QUICK_PROPOSAL_PERCENTS.map((percent) => {
+            const value = quickProposal(price, percent);
+            if (value === null) return null;
+            const selected = amount === value;
+            return (
+              <Pressable
+                key={percent}
+                onPress={() => {
+                  setText(String(value));
+                  setTouched(true);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                accessibilityHint={`Đề xuất ${formatVnd(value)}`}
+                className={`min-h-11 flex-1 items-center justify-center rounded-full border px-3 active:opacity-80 ${selected ? 'border-brand bg-brand' : 'border-border bg-surface'}`}>
+                <Text
+                  className={`text-sm font-semibold ${selected ? 'text-on-brand' : 'text-foreground'}`}>
+                  −{percent}%
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
         <FieldFrame
           label="Giá bạn đề xuất (mỗi tháng)"

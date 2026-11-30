@@ -11,17 +11,32 @@ export const createNegotiation = (body: {
   message?: string;
 }) => result(axiosClient.post<ApiResponse<PriceNegotiation>>(BASE, body));
 
-export const listMyNegotiations = (page = 1) =>
+/** `status` is comma-separated (e.g. 'REJECTED,AUTO_REJECTED'); omitted = all statuses. */
+export const listMyNegotiations = (page = 1, status?: string) =>
   axiosClient
-    .get<PageResponse<PriceNegotiation>>(`${BASE}/my`, { params: { page, size: 10 } })
+    .get<PageResponse<PriceNegotiation>>(`${BASE}/my`, {
+      params: { page, size: 10, status: status || undefined },
+    })
     .then((response) => response.data);
 
 export const listOwnerNegotiations = (page = 1, status?: string) =>
   axiosClient
     .get<PageResponse<PriceNegotiation>>(`${BASE}/owner`, {
-      params: { page, size: 10, status },
+      params: { page, size: 10, status: status || undefined },
     })
     .then((response) => response.data);
+
+/** Pending proposals of one of the owner's listings (count only). */
+export const countOwnerPendingForListing = (listingId: string) =>
+  axiosClient
+    .get<PageResponse<PriceNegotiation>>(`${BASE}/owner`, {
+      params: { listingId, status: 'PENDING', size: 1 },
+    })
+    .then((response) => response.data.totalElements ?? 0);
+
+/** One proposal; only its landlord or renter may read it (404 otherwise). */
+export const getNegotiation = (id: string) =>
+  result(axiosClient.get<ApiResponse<PriceNegotiation>>(`${BASE}/${encodeURIComponent(id)}`));
 
 /** The signed-in renter's latest proposal on a listing, or null. */
 export const getMyNegotiationForListing = (listingId: string) =>

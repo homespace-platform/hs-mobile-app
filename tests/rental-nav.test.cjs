@@ -55,6 +55,14 @@ test('every actionPath form maps to its route', () => {
       `/dashboard/rental-requests/my-requests?requestId=${UUID}`,
       { screen: 'rental-requests', mode: 'SENT', requestId: UUID },
     ],
+    [
+      `/dashboard/rental-requests/my-requests?negotiationId=${UUID}`,
+      { screen: 'rental-requests', mode: 'SENT', negotiationId: UUID },
+    ],
+    [
+      '/dashboard/rental-requests?negotiationId=bad',
+      { screen: 'rental-requests', mode: 'RECEIVED' },
+    ],
     ['/dashboard/rental-requests', { screen: 'rental-requests', mode: 'RECEIVED' }],
     ['/dashboard/rental-requests/my-requests/', { screen: 'rental-requests', mode: 'SENT' }],
     // AGREEMENT_*, AMENDMENT_*, RENEWAL_*, TERMINATION_*, LEASE_*

@@ -63,7 +63,11 @@ export function rentalRouteFromActionPath(
     if (b !== undefined || (a !== undefined && a !== 'my-requests')) return null;
     const mode: RentalListMode = a ? 'SENT' : 'RECEIVED';
     const requestId = param('requestId');
-    if (!requestId) return { screen: 'rental-requests', mode };
+    const negotiationId = param('negotiationId');
+    if (!requestId)
+      return isRentalRequestId(negotiationId)
+        ? { screen: 'rental-requests', mode, negotiationId }
+        : { screen: 'rental-requests', mode };
     return isRentalRequestId(requestId)
       ? { screen: 'rental-requests', mode, requestId }
       : { screen: 'rental-requests', mode, invalidLink: true };

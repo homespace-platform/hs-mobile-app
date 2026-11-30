@@ -12,8 +12,14 @@ import {
 import NegotiateModal from '@/components/negotiation/NegotiateModal';
 import { startKyc } from '@/lib/kyc/client';
 import { PERMISSIONS } from '@/lib/permissions';
-import { formatVnd, timeLeftText, type PriceNegotiationResponse } from '@/lib/price-negotiation';
+import {
+  formatDeadline,
+  formatVnd,
+  statusPill,
+  type PriceNegotiationResponse,
+} from '@/lib/price-negotiation';
 import { getApiErrorMessage } from '@/lib/rental/apiError';
+import { toneParts } from '@/components/rental/shared/logic';
 import { useFeatureGate } from '@/lib/use-feature-gate';
 import { cancelNegotiation, getMyNegotiationForListing } from '@/services/priceNegotiationApi';
 import { getUserProfileApi } from '@/services/userApi';
@@ -32,6 +38,7 @@ export default function ContactCta({
   chatting,
   onChat,
   onOpenRequests,
+  onOpenNegotiation,
   onOpenBookings,
   onBook,
   onRequestRental,
@@ -48,6 +55,8 @@ export default function ContactCta({
   chatting: boolean;
   onChat: () => void;
   onOpenRequests: () => void;
+  /** "Xem đề xuất của tôi": the renter's "Đề xuất giá" tab with this proposal highlighted. */
+  onOpenNegotiation: (negotiationId: string) => void;
   onOpenBookings: () => void;
   /** Called once the permission and KYC gates pass. */
   onBook: () => void;
@@ -66,7 +75,6 @@ export default function ContactCta({
   const [negotiateOpen, setNegotiateOpen] = useState(false);
   const [cancellingOffer, setCancellingOffer] = useState(false);
   const showNegotiation = isNegotiable && publicListing && !isOwner;
-  const pendingOffer = negotiation?.status === 'PENDING' ? negotiation : null;
   const checking = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -98,11 +106,11 @@ export default function ContactCta({
   }
 
   async function cancelOffer() {
-    if (!pendingOffer || cancellingOffer) return;
+    if (negotiation?.status !== 'PENDING' || cancellingOffer) return;
     setCancellingOffer(true);
     try {
-      await cancelNegotiation(pendingOffer.id);
-      if (mounted.current) setNegotiation(null);
+      const cancelled = await cancelNegotiation(negotiation.id);
+      if (mounted.current) setNegotiation(cancelled);
       showDialog('Thành công', 'Đã hủy đề xuất giá.', undefined, 'success');
     } catch (error) {
       showDialog(
@@ -257,7 +265,7 @@ export default function ContactCta({
             {hasActiveBooking ? 'Lịch xem của bạn' : 'Đặt lịch xem'}
           </Text>
         </Pressable>
-        {showNegotiation && !pendingOffer ? (
+        {showNegotiation && !negotiation ? (
           <Pressable
             onPress={() => void openNegotiation()}
             accessibilityRole="button"
@@ -271,32 +279,84 @@ export default function ContactCta({
         ) : null}
       </View>
 
-      {showNegotiation && pendingOffer ? (
-        <View className="gap-2 rounded-xl border border-primary bg-primary-soft p-3">
-          <Text className="text-sm text-foreground">
-            Bạn đã gửi đề xuất{' '}
-            <Text className="font-bold">{formatVnd(pendingOffer.proposedAmount)}</Text> - đang chờ
-            chủ nhà
-            {pendingOffer.respondBy
-              ? `, hết hạn lúc ${new Date(pendingOffer.respondBy).toLocaleString('vi-VN')}`
-              : ''}
-            .
-          </Text>
-          {pendingOffer.respondBy ? (
-            <Text className="text-xs text-muted-foreground">
-              {timeLeftText(pendingOffer.respondBy, Date.now())}
-            </Text>
-          ) : null}
-          <Pressable
-            onPress={() => void cancelOffer()}
-            disabled={cancellingOffer}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: cancellingOffer, busy: cancellingOffer }}
-            className="min-h-11 w-full items-center justify-center rounded-xl border border-border bg-surface px-3">
-            <Text className="text-sm font-semibold text-foreground">Hủy đề xuất</Text>
-          </Pressable>
-        </View>
-      ) : null}
+      {showNegotiation && negotiation
+        ? (() => {
+            const pill = statusPill(negotiation.status, 'RENTER');
+            const pillParts = toneParts(pill.tone);
+            const deadline = formatDeadline(negotiation.respondBy, Date.now());
+            const rejected =
+              negotiation.status === 'REJECTED' || negotiation.status === 'AUTO_REJECTED';
+            const requestSent = cta === 'pending' || cta === 'accepted';
+            const secondary =
+              'min-h-11 w-full flex-row items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3';
+            return (
+              <View className="gap-2 rounded-xl border border-border bg-muted p-3">
+                <View className="flex-row flex-wrap items-center justify-between gap-2">
+                  <Text className="text-sm font-semibold text-foreground">Đề xuất giá của bạn</Text>
+                  <View className={`rounded-full border px-2.5 py-1 ${pillParts.box}`}>
+                    <Text className={`text-xs font-semibold ${pillParts.text}`}>{pill.label}</Text>
+                  </View>
+                </View>
+                <Text className="text-sm text-foreground">
+                  {negotiation.status === 'ACCEPTED' ? 'Chủ nhà đã đồng ý giá ' : 'Bạn đã đề xuất '}
+                  <Text className="font-bold">{formatVnd(negotiation.proposedAmount)}</Text>
+                  /tháng.
+                </Text>
+                {negotiation.status === 'PENDING' && deadline.text ? (
+                  <Text className="text-xs text-muted-foreground">
+                    {deadline.text}
+                    {deadline.left ? ` · ${deadline.left.toLowerCase()}` : ''}
+                  </Text>
+                ) : null}
+                {rejected && negotiation.rejectReason ? (
+                  <Text className="text-sm text-muted-foreground">
+                    Lý do: {negotiation.rejectReason}
+                  </Text>
+                ) : null}
+                {negotiation.status === 'PENDING' ? (
+                  <Pressable
+                    onPress={() => void cancelOffer()}
+                    disabled={cancellingOffer}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: cancellingOffer, busy: cancellingOffer }}
+                    className={`${secondary} ${cancellingOffer ? 'opacity-60' : ''}`}>
+                    <Text className="text-sm font-semibold text-foreground">Hủy đề xuất</Text>
+                  </Pressable>
+                ) : negotiation.status === 'ACCEPTED' ? (
+                  requestSent ? null : (
+                    <Pressable
+                      onPress={() => void openRentalForm()}
+                      accessibilityRole="button"
+                      accessibilityState={{ busy: checkingRental }}
+                      className="min-h-11 w-full flex-row items-center justify-center gap-2 rounded-xl bg-brand px-3">
+                      {checkingRental ? (
+                        <ActivityIndicator className="text-on-brand" />
+                      ) : (
+                        <Icon name="home-outline" size={16} className="text-on-brand" />
+                      )}
+                      <Text className="text-sm font-bold text-on-brand">Gửi yêu cầu thuê</Text>
+                    </Pressable>
+                  )
+                ) : (
+                  <Pressable
+                    onPress={() => void openNegotiation()}
+                    accessibilityRole="button"
+                    className={secondary}>
+                    <Icon name="cash-outline" size={16} className="text-muted-foreground" />
+                    <Text className="text-sm font-semibold text-foreground">Gửi đề xuất mới</Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  onPress={() => onOpenNegotiation(negotiation.id)}
+                  accessibilityRole="link"
+                  className="min-h-11 flex-row items-center justify-center gap-1">
+                  <Text className="text-xs font-semibold text-primary">Xem đề xuất của tôi</Text>
+                  <Icon name="open-outline" size={12} className="text-primary" />
+                </Pressable>
+              </View>
+            );
+          })()
+        : null}
 
       <Pressable
         onPress={onChat}

@@ -10,7 +10,14 @@ export type RentalRoute =
   /** contract-list, contract-detail, contract-landing, invoice-landing (query: tab, section, invoice). */
   | ContractRoute
   /** /dashboard/rental-requests[/my-requests][?requestId=]; `invalidLink` = the id was not a UUID. */
-  | { screen: 'rental-requests'; mode: RentalListMode; requestId?: string; invalidLink?: boolean }
+  | {
+      screen: 'rental-requests';
+      mode: RentalListMode;
+      requestId?: string;
+      invalidLink?: boolean;
+      /** ?negotiationId= (a UUID) from a PRICE_NEGOTIATION notification: open the "Đề xuất giá" tab. */
+      negotiationId?: string;
+    }
   /** /dashboard/<side>/contracts/reservations/<rentalId> */
   | { screen: 'reservation'; side: DashboardRole; rentalId: string }
   /** /dashboard/invoices[?contract=] */

@@ -42,10 +42,53 @@ test('range, validation and formatting golden values', () => {
     lib.timeLeftText('2026-01-01T00:00:00Z', Date.parse('2026-01-01T00:00:01Z')),
     'Đã hết hạn'
   );
+});
+
+test('redesign helpers golden values', () => {
+  assert.deepEqual(lib.statusPill('PENDING', 'OWNER'), {
+    label: 'Chờ bạn trả lời',
+    tone: 'warning',
+  });
+  assert.deepEqual(lib.statusPill('PENDING', 'RENTER'), {
+    label: 'Đang chờ chủ nhà',
+    tone: 'warning',
+  });
+  assert.deepEqual(lib.statusesForTab('REJECTED'), ['REJECTED', 'AUTO_REJECTED']);
+  assert.deepEqual(lib.statusesForTab('CLOSED'), ['EXPIRED', 'CANCELLED_BY_RENTER']);
+  assert.equal(lib.tabForStatus('AUTO_REJECTED'), 'REJECTED');
+  assert.equal(lib.tabForStatus('nope'), null);
+  assert.deepEqual(lib.formatDeadline('2026-12-03T16:59:00Z', Date.parse('2026-12-01T16:59:00Z')), {
+    text: 'Hết hạn 23:59, 03/12/2026',
+    left: 'Còn 2 ngày',
+  });
+  assert.deepEqual(lib.formatDeadline(null, 0), { text: '', left: '' });
+  assert.equal(lib.formatMillion(14_800_000), '14,8 triệu');
+  assert.deepEqual(lib.priceDelta(14_800_000, 13_000_000), {
+    amount: 1_800_000,
+    percent: 12,
+    text: '−1,8 triệu · −12%',
+  });
+  assert.equal(lib.priceDelta(5_000_000, 5_000_000).text, '');
   assert.equal(
-    lib.acceptConfirmText(4_000_000),
-    'Cập nhật giá tin về 4.000.000 ₫/tháng theo đề xuất này? Các đề xuất còn lại của tin này sẽ tự động bị từ chối kèm lý do.'
+    lib.priceComparisonText(14_800_000, 13_000_000),
+    'Giá tin 14,8 triệu → Đề xuất 13 triệu/tháng'
   );
+  assert.equal(lib.quickProposal(14_800_000, 10), 13_300_000);
+  assert.equal(lib.quickProposal(5_000_000, 15), 4_300_000);
+  assert.equal(lib.quickProposal(150_000, 5), 105_000); // clamped up to 70%
+  assert.equal(lib.quickProposal(0, 5), null);
+  assert.equal(lib.initials('Nguyễn Văn An'), 'NA');
+  assert.equal(lib.initials('  an '), 'A');
+  assert.equal(lib.initials(null), '');
+  assert.deepEqual(lib.acceptConfirmLines(14_800_000, 13_000_000, 2), [
+    'Giá tin sẽ đổi từ 14.800.000 ₫ thành 13.000.000 ₫/tháng.',
+    '2 đề xuất khác đang chờ cho tin này sẽ tự động bị từ chối kèm lý do.',
+  ]);
+  assert.equal(lib.acceptConfirmLines(14_800_000, 13_000_000, 0).length, 1);
+  assert.deepEqual(lib.acceptConfirmLines(14_800_000, 13_000_000, null), [
+    'Giá tin sẽ đổi từ 14.800.000 ₫ thành 13.000.000 ₫/tháng.',
+    'Các đề xuất khác đang chờ cho tin này (nếu có) sẽ tự động bị từ chối kèm lý do.',
+  ]);
 });
 
 test('matches the live web lib', { skip: !fs.existsSync(webFile) }, () => {
@@ -71,4 +114,33 @@ test('matches the live web lib', { skip: !fs.existsSync(webFile) }, () => {
     assert.equal(lib.timeLeftText(iso, now), web.timeLeftText(iso, now));
   }
   assert.equal(lib.formatVnd(1234567), web.formatVnd(1234567));
+  // Redesign helpers: same names, numbers and wording as the web.
+  for (const s of [...Object.keys(web.NEGOTIATION_STATUS_LABELS), 'UNKNOWN']) {
+    for (const viewer of ['OWNER', 'RENTER']) {
+      assert.deepEqual(lib.statusPill(s, viewer), web.statusPill(s, viewer));
+    }
+    assert.equal(lib.tabForStatus(s), web.tabForStatus(s));
+  }
+  assert.deepEqual(lib.NEGOTIATION_TABS, web.NEGOTIATION_TABS);
+  for (const t of web.NEGOTIATION_TABS) {
+    assert.deepEqual(lib.statusesForTab(t.key), web.statusesForTab(t.key));
+  }
+  for (const iso of [null, '2026-12-03T16:59:00Z', '2026-01-01T00:20:00Z', 'bad']) {
+    assert.deepEqual(lib.formatDeadline(iso, now), web.formatDeadline(iso, now));
+  }
+  assert.deepEqual(lib.QUICK_PROPOSAL_PERCENTS, web.QUICK_PROPOSAL_PERCENTS);
+  for (const price of [0, 150_000, 5_000_000, 12_345_678, 14_800_000]) {
+    for (const p of [5, 10, 15])
+      assert.equal(lib.quickProposal(price, p), web.quickProposal(price, p));
+    for (const v of [0, 3_000_000, 13_000_000]) {
+      assert.deepEqual(lib.priceDelta(price, v), web.priceDelta(price, v));
+      assert.equal(lib.priceComparisonText(price, v), web.priceComparisonText(price, v));
+      for (const n of [null, 0, 1, 3]) {
+        assert.deepEqual(lib.acceptConfirmLines(price, v, n), web.acceptConfirmLines(price, v, n));
+      }
+    }
+  }
+  for (const name of [null, '', 'an', 'Nguyễn Văn An', '  Trần   Bình ']) {
+    assert.equal(lib.initials(name), web.initials(name));
+  }
 });

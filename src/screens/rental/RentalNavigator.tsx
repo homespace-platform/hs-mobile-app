@@ -49,6 +49,8 @@ type ExternalProps = {
   /** "Xem bài đăng" of a rental record: open it with the viewer's identity; Back returns here. */
   onOpenListing: (listingId: string) => void;
   onBrowseListings: () => void;
+  /** Landlord "Nhắn tin" on a price proposal: open that conversation in the Messages tab. */
+  onOpenMessages?: (conversationId: string) => void;
 };
 
 function renderRoute(
@@ -67,6 +69,7 @@ function renderRoute(
           mode={route.mode}
           requestId={route.requestId}
           invalidLink={route.invalidLink}
+          negotiationId={route.negotiationId}
         />
       );
     case 'contract-list':

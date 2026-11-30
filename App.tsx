@@ -254,6 +254,11 @@ function SignedInApp() {
           role={managementRole}
           onOpenListing={(id) => openListing(id)}
           onBrowseListings={() => selectTab('search')}
+          onOpenMessages={(id) => {
+            setConversationId(id);
+            setPendingListing(null);
+            setScreen('messages');
+          }}
           onExit={
             rentalFromNotifications
               ? () => {

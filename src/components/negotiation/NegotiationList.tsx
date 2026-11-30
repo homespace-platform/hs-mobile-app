@@ -1,22 +1,32 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { useDialog } from '@/components/AppDialog';
+import Avatar from '@/components/Avatar';
+import Icon from '@/components/Icon';
 import ActionButton from '@/components/rental/shared/ActionButton';
 import { useActionDialog } from '@/components/rental/shared/ActionDialog';
 import Badge from '@/components/rental/shared/Badge';
 import {
-  acceptConfirmText,
+  acceptConfirmLines,
+  formatDeadline,
+  formatMillion,
   formatVnd,
-  negotiationStatusLabel,
-  savingVsCurrent,
-  timeLeftText,
+  initials,
+  NEGOTIATION_TABS,
+  priceDelta,
+  statusesForTab,
+  statusPill,
+  tabForStatus,
+  type NegotiationTab,
   type PriceNegotiationResponse,
 } from '@/lib/price-negotiation';
 import { getApiErrorMessage } from '@/lib/rental/apiError';
 import {
   acceptNegotiation,
   cancelNegotiation,
+  countOwnerPendingForListing,
+  getNegotiation,
   listMyNegotiations,
   listOwnerNegotiations,
   rejectNegotiation,
@@ -24,23 +34,99 @@ import {
 
 type Item = PriceNegotiationResponse;
 
-/** Web PriceNegotiationSection: "Đề xuất giá" block under the rental requests (RECEIVED = landlord). */
-export default function NegotiationList({ mode }: { mode: 'RECEIVED' | 'SENT' }) {
+function Thumbnail({ uri }: { uri?: string | null }) {
+  const [failed, setFailed] = useState(false);
+  return uri && !failed ? (
+    <Image
+      source={{ uri }}
+      onError={() => setFailed(true)}
+      accessibilityIgnoresInvertColors
+      className="h-12 w-12 rounded-lg bg-muted"
+    />
+  ) : (
+    <View className="h-12 w-12 items-center justify-center rounded-lg bg-muted">
+      <Icon name="home-outline" size={20} className="text-muted-foreground" />
+    </View>
+  );
+}
+
+/** Accept dialog body: counts the listing's other pending proposals when it opens; generic line while loading or on failure. */
+function AcceptConfirmBody({ item }: { item: Item }) {
+  const [others, setOthers] = useState<number | null>(null);
+  useEffect(() => {
+    let active = true;
+    countOwnerPendingForListing(item.listingId)
+      .then((total) => active && setOthers(Math.max(0, total - 1)))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [item.listingId]);
+  return (
+    <Text className="text-sm leading-6 text-muted-foreground">
+      {acceptConfirmLines(item.currentListingPrice, item.proposedAmount, others).join('\n')}
+    </Text>
+  );
+}
+
+/** "Đề xuất giá" tab of the rental requests screen (RECEIVED = landlord, SENT = renter). */
+export default function NegotiationList({
+  mode,
+  highlightId,
+  onChanged,
+  onOpenChat,
+}: {
+  mode: 'RECEIVED' | 'SENT';
+  /** From a PRICE_NEGOTIATION notification: select its sub-tab and highlight the card. */
+  highlightId?: string;
+  /** After an accept/reject/cancel, so the parent can refresh its pending badge. */
+  onChanged?: () => void;
+  /** Landlord "Nhắn tin": open a conversation with the renter. */
+  onOpenChat?: (item: Item) => void;
+}) {
   const landlord = mode === 'RECEIVED';
+  const viewer = landlord ? 'OWNER' : 'RENTER';
   const showDialog = useDialog();
   const { confirm, askReason } = useActionDialog();
+  const [tab, setTab] = useState<NegotiationTab>('PENDING');
   const [items, setItems] = useState<Item[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [linkNote, setLinkNote] = useState('');
+  const [linked, setLinked] = useState<Item | null>(null);
+  const list = landlord ? listOwnerNegotiations : listMyNegotiations;
+
+  // Deep link: load the proposal by id, open the sub-tab holding its status and pin it on top of that tab.
+  useEffect(() => {
+    if (!highlightId) return;
+    let active = true;
+    getNegotiation(highlightId)
+      .then((item) => {
+        if (!active) return;
+        const next = tabForStatus(item.status);
+        if (!next) throw new Error('unknown status');
+        setLinked(item);
+        setTab(next);
+        setPage(1);
+        setLinkNote('Đề xuất giá bạn mở từ liên kết được đánh dấu bên dưới.');
+      })
+      .catch(() => {
+        if (active)
+          setLinkNote(
+            'Không tìm thấy đề xuất giá này trong danh sách của bạn. Đề xuất có thể đã cũ hoặc không thuộc tài khoản này.'
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [highlightId]);
 
   const load = useCallback(async () => {
     try {
-      const res = landlord
-        ? await listOwnerNegotiations(page, 'PENDING')
-        : await listMyNegotiations(page);
+      const res = await list(page, statusesForTab(tab).join(','));
       setItems(res.result ?? []);
       setTotalPages(Math.max(1, res.totalPages ?? 1));
       setFailed(false);
@@ -49,10 +135,17 @@ export default function NegotiationList({ mode }: { mode: 'RECEIVED' | 'SENT' })
     } finally {
       setLoading(false);
     }
-  }, [landlord, page]);
+  }, [list, page, tab]);
   useEffect(() => {
     void load();
   }, [load]);
+
+  const selectTab = (next: NegotiationTab) => {
+    if (next === tab) return;
+    setLoading(true);
+    setTab(next);
+    setPage(1);
+  };
 
   async function act(item: Item, task: () => Promise<unknown>, success: string, fallback: string) {
     if (busyId) return;
@@ -64,16 +157,18 @@ export default function NegotiationList({ mode }: { mode: 'RECEIVED' | 'SENT' })
       showDialog('Thông báo', getApiErrorMessage(error, fallback));
     } finally {
       setBusyId(null);
+      if (item.id === linked?.id) setLinked(await getNegotiation(item.id).catch(() => null));
       await load();
+      onChanged?.();
     }
   }
 
   const accept = async (item: Item) => {
     const ok = await confirm({
       title: 'Chấp nhận đề xuất giá',
-      confirmLabel: 'Xác nhận',
+      confirmLabel: 'Chấp nhận',
       cancelLabel: 'Hủy',
-      description: acceptConfirmText(item.proposedAmount),
+      description: <AcceptConfirmBody item={item} />,
     });
     if (ok) {
       await act(
@@ -122,34 +217,88 @@ export default function NegotiationList({ mode }: { mode: 'RECEIVED' | 'SENT' })
   };
 
   const card = (item: Item) => {
-    const saving = savingVsCurrent(item.currentListingPrice, item.proposedAmount);
     const pending = item.status === 'PENDING';
-    const left = timeLeftText(item.respondBy, Date.now());
+    const pill = statusPill(item.status, viewer);
+    const delta = priceDelta(item.currentListingPrice, item.proposedAmount);
+    const deadline = formatDeadline(item.respondBy, Date.now());
+    const name = item.renterName || 'Khách thuê';
+    const highlighted = item.id === highlightId;
     return (
-      <View key={item.id} className="gap-2 rounded-xl border border-border bg-surface p-4">
-        <Text className="text-sm font-semibold text-foreground">
-          {landlord ? item.renterName || 'Khách thuê' : item.listingTitle}
-        </Text>
+      <View
+        key={item.id}
+        className={`gap-3 rounded-xl border bg-surface p-4 ${highlighted ? 'border-primary' : 'border-border'}`}>
+        {landlord ? (
+          <View className="flex-row items-center gap-3">
+            {item.renterAvatarUrl ? (
+              <Avatar uri={item.renterAvatarUrl} name={name} size={40} />
+            ) : (
+              <View className="h-10 w-10 items-center justify-center rounded-full bg-primary-soft">
+                <Text className="text-sm font-extrabold text-primary">{initials(name) || 'K'}</Text>
+              </View>
+            )}
+            <View className="min-w-0 flex-1 gap-1">
+              <Text numberOfLines={1} className="text-sm font-semibold text-foreground">
+                {name}
+              </Text>
+              {item.renterVerified ? (
+                <Badge tone="success" icon="shield-checkmark-outline">
+                  Đã xác minh danh tính
+                </Badge>
+              ) : null}
+            </View>
+          </View>
+        ) : (
+          <View className="flex-row items-center gap-3">
+            <Thumbnail uri={item.listingThumbnailUrl} />
+            <Text
+              numberOfLines={2}
+              className="min-w-0 flex-1 text-sm font-semibold text-foreground">
+              {item.listingTitle}
+            </Text>
+          </View>
+        )}
         <Text className="text-sm text-muted-foreground">
-          Đề xuất{' '}
-          <Text className="font-bold text-foreground">{formatVnd(item.proposedAmount)}</Text>
-          /tháng · giá tin hiện tại {formatVnd(item.currentListingPrice)}
-          {saving.amount > 0 ? ` (thấp hơn ${formatVnd(saving.amount)}, ${saving.percent}%)` : ''}
+          Giá tin <Text className="line-through">{formatMillion(item.currentListingPrice)}</Text>
+          {' → '}Đề xuất{' '}
+          <Text className="font-bold text-foreground">{formatMillion(item.proposedAmount)}</Text>
+          /tháng
         </Text>
-        <Badge tone={pending ? 'warning' : 'neutral'}>{negotiationStatusLabel(item.status)}</Badge>
+        <View className="flex-row flex-wrap gap-2">
+          {delta.text ? <Badge tone="info">{delta.text}</Badge> : null}
+          {pending && deadline.left ? (
+            <Badge tone="warning" icon="time-outline">
+              {deadline.left}
+            </Badge>
+          ) : (
+            <Badge tone={pill.tone}>{pill.label}</Badge>
+          )}
+        </View>
         {item.message ? (
-          <Text className="rounded-lg bg-muted p-2.5 text-sm text-foreground">{item.message}</Text>
+          <View className="gap-1 rounded-lg border-l-2 border-border bg-muted p-2.5">
+            <Text className="text-xs font-semibold text-muted-foreground">
+              {landlord ? 'Lời nhắn của khách' : 'Lời nhắn của bạn'}
+            </Text>
+            <Text className="text-sm text-foreground">“{item.message}”</Text>
+          </View>
         ) : null}
         {item.rejectReason && !pending ? (
           <Text className="text-sm text-muted-foreground">Lý do: {item.rejectReason}</Text>
         ) : null}
-        {pending && left ? (
-          <Text className="text-xs text-muted-foreground">{left} để trả lời</Text>
+        {pending && deadline.text ? (
+          <Text className="text-xs text-muted-foreground">{deadline.text}</Text>
         ) : null}
         {pending ? (
-          <View className="flex-row justify-end gap-2 pt-1">
+          <View className="flex-row justify-end gap-2">
             {landlord ? (
               <>
+                {onOpenChat ? (
+                  <ActionButton
+                    label="Nhắn tin"
+                    variant="secondary"
+                    onClick={() => onOpenChat(item)}
+                    className="flex-1"
+                  />
+                ) : null}
                 <ActionButton
                   label="Từ chối"
                   variant="secondary"
@@ -181,23 +330,57 @@ export default function NegotiationList({ mode }: { mode: 'RECEIVED' | 'SENT' })
     );
   };
 
+  // The linked proposal goes first on its own sub-tab, whatever page is open; a fresher copy from the page wins.
+  const pinned =
+    linked && tabForStatus(linked.status) === tab
+      ? (items.find((item) => item.id === linked.id) ?? linked)
+      : null;
+  const shown = pinned ? [pinned, ...items.filter((item) => item.id !== pinned.id)] : items;
+
   // Landlord view groups proposals by listing; items arrive newest first.
   const groups = landlord
     ? [
-        ...items
+        ...shown
           .reduce(
             (map, item) => map.set(item.listingId, [...(map.get(item.listingId) ?? []), item]),
             new Map<string, Item[]>()
           )
           .values(),
       ]
-    : [items];
+    : [shown];
 
   return (
-    <View className="gap-3 border-t border-border pt-6">
-      <Text accessibilityRole="header" className="text-lg font-bold text-foreground">
-        {landlord ? 'Đề xuất giá từ khách' : 'Đề xuất giá tôi đã gửi'}
-      </Text>
+    <View className="gap-3">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        accessibilityLabel="Lọc đề xuất theo trạng thái"
+        className="-mx-4"
+        contentContainerClassName="gap-2 px-4">
+        {NEGOTIATION_TABS.map((t) => {
+          const selected = tab === t.key;
+          return (
+            <Pressable
+              key={t.key}
+              onPress={() => selectTab(t.key)}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              className={`min-h-11 justify-center rounded-full border px-4 active:opacity-80 ${selected ? 'border-brand bg-brand' : 'border-border bg-surface'}`}>
+              <Text
+                className={`text-sm font-semibold ${selected ? 'text-on-brand' : 'text-muted-foreground'}`}>
+                {t.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {linkNote ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          className="rounded-xl border border-primary-border bg-primary-soft p-3 text-sm text-foreground">
+          {linkNote}
+        </Text>
+      ) : null}
       {loading ? (
         <View
           accessible
@@ -210,24 +393,29 @@ export default function NegotiationList({ mode }: { mode: 'RECEIVED' | 'SENT' })
           <Text className="text-sm text-muted-foreground">Chưa tải được đề xuất giá.</Text>
           <ActionButton label="Thử lại" variant="secondary" onClick={() => void load()} />
         </View>
-      ) : items.length === 0 ? (
+      ) : shown.length === 0 ? (
         <Text className="rounded-xl border border-dashed border-border bg-muted p-6 text-center text-sm text-muted-foreground">
-          {landlord
-            ? 'Chưa có đề xuất giá nào đang chờ bạn trả lời.'
-            : 'Bạn chưa gửi đề xuất giá nào.'}
+          Không có đề xuất giá nào trong mục này.
         </Text>
       ) : (
         <View className="gap-4">
-          {groups.map((group) => (
-            <View key={group[0].listingId} className="gap-2">
-              {landlord ? (
-                <Text className="text-sm font-semibold text-muted-foreground">
-                  {group[0].listingTitle}
-                </Text>
-              ) : null}
-              {group.map(card)}
-            </View>
-          ))}
+          {groups.map((group) => {
+            return (
+              <View key={group[0].listingId} className="gap-2">
+                {landlord ? (
+                  <View className="flex-row items-center gap-3">
+                    <Thumbnail uri={group[0].listingThumbnailUrl} />
+                    <Text
+                      numberOfLines={2}
+                      className="min-w-0 flex-1 text-sm font-semibold text-foreground">
+                      {group[0].listingTitle}
+                    </Text>
+                  </View>
+                ) : null}
+                {group.map(card)}
+              </View>
+            );
+          })}
           {totalPages > 1 ? (
             <View
               accessibilityLabel="Phân trang đề xuất giá"

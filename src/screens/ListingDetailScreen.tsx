@@ -502,6 +502,9 @@ export default function ListingDetailScreen({
                   onOpenRequests={() =>
                     setRentalStack([{ screen: 'rental-requests', mode: 'SENT' }])
                   }
+                  onOpenNegotiation={(negotiationId) =>
+                    setRentalStack([{ screen: 'rental-requests', mode: 'SENT', negotiationId }])
+                  }
                   onRequestRental={() => setRentalFormOpen(true)}
                   onOpenBookings={openAppointments}
                   onBook={() => setBookingOpen(true)}
