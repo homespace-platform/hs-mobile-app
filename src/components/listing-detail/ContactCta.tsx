@@ -23,6 +23,7 @@ import { toneParts } from '@/components/rental/shared/logic';
 import { useFeatureGate } from '@/lib/use-feature-gate';
 import { cancelNegotiation, getMyNegotiationForListing } from '@/services/priceNegotiationApi';
 import { getUserProfileApi } from '@/services/userApi';
+import { takeRentalIntent } from '@/lib/rental-intent';
 import type { RentalRequestResponse } from '@/types/rental/rental-request.type';
 
 // Visitor call-to-action block of the web overview card.
@@ -166,6 +167,13 @@ export default function ContactCta({
     if (outcome === 'verified') return onRequestRental();
     if (outcome !== 'locked') explainKyc(outcome);
   }
+
+  // Opened from an accepted price proposal ("Gửi yêu cầu thuê"): start the form once, through the same gates.
+  const openRentalFormRef = useRef(openRentalForm);
+  openRentalFormRef.current = openRentalForm;
+  useEffect(() => {
+    if (cta === 'request' && takeRentalIntent(listingId)) void openRentalFormRef.current();
+  }, [cta, listingId]);
 
   return (
     <View className="mt-5 gap-3 border-t border-border pt-5">

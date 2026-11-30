@@ -23,6 +23,7 @@ import {
   type PriceNegotiationResponse,
 } from '@/lib/price-negotiation';
 import { getApiErrorMessage } from '@/lib/rental/apiError';
+import { requestRentalOnOpen } from '@/lib/rental-intent';
 import {
   acceptNegotiation,
   cancelNegotiation,
@@ -76,6 +77,7 @@ export default function NegotiationList({
   highlightId,
   onChanged,
   onOpenChat,
+  onOpenListing,
 }: {
   mode: 'RECEIVED' | 'SENT';
   /** From a PRICE_NEGOTIATION notification: select its sub-tab and highlight the card. */
@@ -84,6 +86,8 @@ export default function NegotiationList({
   onChanged?: () => void;
   /** Landlord "Nhắn tin": open a conversation with the renter. */
   onOpenChat?: (item: Item) => void;
+  /** Renter "Gửi yêu cầu thuê" on an accepted proposal: open the listing, which then opens the request form. */
+  onOpenListing?: (listingId: string) => void;
 }) {
   const landlord = mode === 'RECEIVED';
   const viewer = landlord ? 'OWNER' : 'RENTER';
@@ -352,7 +356,17 @@ export default function NegotiationList({
   };
 
   const actions = (item: Item) =>
-    item.status !== 'PENDING' ? null : (
+    item.status === 'ACCEPTED' && !landlord && onOpenListing ? (
+      <ActionButton
+        label="Gửi yêu cầu thuê"
+        onClick={() => {
+          setOpenId(null);
+          requestRentalOnOpen(item.listingId);
+          onOpenListing(item.listingId);
+        }}
+        className="grow"
+      />
+    ) : item.status !== 'PENDING' ? null : (
       <View className="flex-row gap-2">
         {landlord ? (
           <>

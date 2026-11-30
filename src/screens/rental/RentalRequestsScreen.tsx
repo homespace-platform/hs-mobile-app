@@ -334,6 +334,7 @@ export default function RentalRequestsScreen({
             highlightId={negotiationId}
             onChanged={loadPendingOffers}
             onOpenChat={onOpenMessages ? (item) => void openRenterChat(item) : undefined}
+            onOpenListing={onOpenListing}
           />
         ) : (
           <>
