@@ -339,7 +339,7 @@ const WEB_CATEGORY: Record<string, RentCategory> = {
   ROOM: 'room',
 };
 
-/** Home screen "browse" params ({cityId, wardId, category: API enum, keyword}) -> initial filter + location. */
+/** Home screen "browse" params ({cityId, wardId, category: API enum, keyword, minPrice, maxPrice, areaRange, beds, baths}) -> initial filter + location. */
 export function rentSeedFromBrowse(params: Record<string, string | number>) {
   const text = (value: unknown) => (value === undefined || value === null ? '' : String(value));
   return {
@@ -348,6 +348,12 @@ export function rentSeedFromBrowse(params: Record<string, string | number>) {
     filter: sanitizeRentFilter({
       category: WEB_CATEGORY[text(params.category)] ?? 'all',
       searchQuery: text(params.keyword),
+      // From the home price reference ("search from this range"); anything invalid falls back to the default.
+      minPrice: params.minPrice === undefined ? undefined : Number(params.minPrice),
+      maxPrice: params.maxPrice === undefined ? undefined : Number(params.maxPrice),
+      areaRange: params.areaRange === undefined ? undefined : text(params.areaRange),
+      beds: params.beds === undefined ? undefined : text(params.beds),
+      baths: params.baths === undefined ? undefined : text(params.baths),
     }),
   };
 }

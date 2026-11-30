@@ -9,7 +9,12 @@ import {
   startState,
   type AreaPriceState,
 } from '@/components/home/area-price-state';
-import { buildAnswerView, type AreaForm, type Category } from '@/lib/price-model-area';
+import {
+  buildAnswerView,
+  type AreaForm,
+  type Category,
+  type RentSearch,
+} from '@/lib/price-model-area';
 import { fetchAreaDefaults, fetchAreaEstimate } from '@/services/priceModelAreaApi';
 
 const CATEGORIES = [
@@ -89,7 +94,7 @@ export default function PriceExplorer({
   /** Selected ward (optional); used exactly like web's wardId/wardName. */
   wardId?: string;
   wardName?: string;
-  onViewPrice: (category: string) => void;
+  onViewPrice: (category: string, search?: RentSearch) => void;
 }) {
   const [category, setCategory] = useState('APARTMENT');
   const [priceState, setPriceState] = useState<AreaPriceState>({ status: 'idle' });
@@ -123,7 +128,10 @@ export default function PriceExplorer({
   const estimateForForm = async (ward: string, forCategory: Category, form: AreaForm) => {
     const result = await fetchAreaEstimate(ward, forCategory, form);
     return 'answer' in result
-      ? { view: buildAnswerView(result.answer, labelOf(forCategory), wardName ?? '') }
+      ? {
+          view: buildAnswerView(result.answer, labelOf(forCategory), wardName ?? ''),
+          answer: result.answer,
+        }
       : result;
   };
 
@@ -164,6 +172,7 @@ export default function PriceExplorer({
         state={priceState}
         estimate={estimateForForm}
         onViewList={() => onViewPrice(category)}
+        onSearch={(search) => onViewPrice(category, search)}
       />
       <View className="mt-6 gap-3">
         {HIGHLIGHTS.map((text) => (

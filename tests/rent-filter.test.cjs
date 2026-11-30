@@ -358,3 +358,46 @@ test('home browse params seed category, keyword and location', () => {
   assert.equal(seed({ wardId: '5' }).wardId, '', 'ward without city is dropped');
   assert.equal(seed({}).cityId, '');
 });
+
+test('the home price reference opens the list with the priced range already chosen', () => {
+  const seed = plain(
+    rentSeedFromBrowse({
+      cityId: '79',
+      wardId: '24332',
+      category: 'APARTMENT',
+      minPrice: 9,
+      maxPrice: 12,
+      areaRange: '50_80',
+      beds: '2',
+      baths: '3',
+    })
+  );
+  assert.equal(seed.wardId, '24332');
+  assert.deepEqual(
+    [
+      seed.filter.category,
+      seed.filter.minPrice,
+      seed.filter.maxPrice,
+      seed.filter.areaRange,
+      seed.filter.beds,
+      seed.filter.baths,
+    ],
+    ['apartment', 9, 12, '50_80', '2', '3']
+  );
+  // Without those params the list opens as before; nonsense values fall back to the defaults.
+  const plainSeed = plain(rentSeedFromBrowse({ cityId: '79', category: 'ROOM' })).filter;
+  assert.deepEqual(
+    [plainSeed.minPrice, plainSeed.maxPrice, plainSeed.areaRange, plainSeed.beds, plainSeed.baths],
+    [0, 100, 'all', 'all', 'all']
+  );
+  const bad = plain(
+    rentSeedFromBrowse({
+      category: 'ROOM',
+      minPrice: 'abc',
+      maxPrice: 500,
+      areaRange: 'x',
+      beds: '9',
+    })
+  ).filter;
+  assert.deepEqual([bad.minPrice, bad.maxPrice, bad.areaRange, bad.beds], [0, 100, 'all', 'all']);
+});

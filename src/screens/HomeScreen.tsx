@@ -204,11 +204,21 @@ export default function HomeScreen({
           cityName={city.name}
           wardId={wardId}
           wardName={ward?.name_with_type}
-          onViewPrice={(nextCategory) =>
+          onViewPrice={(nextCategory, search) =>
             onBrowse({
               cityId: city.code,
               ...(wardId ? { wardId } : {}),
               category: nextCategory,
+              // Search from the priced range: the list opens with these filters already chosen.
+              ...(search
+                ? {
+                    minPrice: search.minPrice,
+                    maxPrice: search.maxPrice,
+                    areaRange: search.areaRange,
+                    ...(search.beds ? { beds: search.beds } : {}),
+                    ...(search.baths ? { baths: search.baths } : {}),
+                  }
+                : {}),
             })
           }
         />

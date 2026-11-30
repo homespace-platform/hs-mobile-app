@@ -106,6 +106,38 @@ test("the server's explanation is shown only when it is a short plain text", () 
     assert.equal(m.problemMessage(detail), m.ANSWER_UNAVAILABLE);
 });
 
+test('search from this range: the list filters that reproduce what was priced', () => {
+  const form = {
+    areaM2: 69,
+    bedroomCount: 2,
+    bathroomCount: 2,
+    furnishingStatus: 'FULLY_FURNISHED',
+  };
+  assert.deepEqual(m.rentSearchFor('APARTMENT', 9_700_000, 11_800_000, form), {
+    category: 'apartment',
+    minPrice: 9,
+    maxPrice: 12,
+    areaRange: '50_80',
+    beds: '2',
+    baths: '2',
+  });
+  const room = m.rentSearchFor('ROOM', 5_000_000, 6_000_000, {
+    areaM2: 25,
+    bedroomCount: null,
+    bathroomCount: null,
+    furnishingStatus: 'BASIC',
+  });
+  assert.equal(room.beds, undefined);
+  assert.equal(room.areaRange, 'under_30');
+  for (const [area, id] of [
+    [29.9, 'under_30'],
+    [30, '30_50'],
+    [50, '50_80'],
+    [250, 'over_250'],
+  ])
+    assert.equal(m.areaRangeId(area), id, String(area));
+});
+
 test('same rules and words as the web lib (skipped when the web repo is not next to this one)', (t) => {
   if (!fs.existsSync(WEB)) return t.skip('hs-web-app not found');
   const w = loadLib(WEB);
@@ -135,4 +167,16 @@ test('same rules and words as the web lib (skipped when the web repo is not next
   for (const n of [0, 999, 1000, 12_345_678]) assert.equal(m.formatVnd(n), w.formatVnd(n));
   for (const detail of ['ok', '', undefined, 'x'.repeat(401)])
     assert.equal(m.problemMessage(detail), w.problemMessage(detail));
+  const forms = [
+    { areaM2: 69, bedroomCount: 2, bathroomCount: 2, furnishingStatus: 'BASIC' },
+    { areaM2: 325, bedroomCount: 5, bathroomCount: 0, furnishingStatus: 'BASIC' },
+    { areaM2: 25, bedroomCount: null, bathroomCount: null, furnishingStatus: 'BASIC' },
+  ];
+  for (const category of ['ROOM', 'APARTMENT', 'HOUSE'])
+    for (const f of forms)
+      assert.deepEqual(
+        m.rentSearchFor(category, 9_700_000, 11_800_000, f),
+        w.rentSearchFor(category, 9_700_000, 11_800_000, f)
+      );
+  assert.equal(m.SEARCH_BUTTON, w.SEARCH_BUTTON);
 });

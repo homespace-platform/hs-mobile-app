@@ -9,15 +9,19 @@ import {
   FORM_HINT,
   FURNISHING_LABEL,
   FURNISHING_OPTIONS,
+  SEARCH_BUTTON,
   WARD_HINT,
   formFields,
   parseAreaM2,
   parseCount,
+  rentSearchFor,
   type AnswerView,
   type AreaDefaults,
   type AreaForm,
   type Category,
   type Furnishing,
+  type PriceAnswer,
+  type RentSearch,
 } from '@/lib/price-model-area';
 import type { AreaPriceState } from '@/components/home/area-price-state';
 
@@ -26,7 +30,7 @@ type Estimate = (
   wardId: string,
   category: Category,
   form: AreaForm
-) => Promise<{ view: AnswerView } | { message: string }>;
+) => Promise<{ view: AnswerView; answer: PriceAnswer } | { message: string }>;
 
 const INPUT =
   'min-h-11 rounded-xl border border-border bg-surface px-3.5 py-2 text-sm text-foreground selection:text-primary placeholder:text-subtle';
@@ -61,12 +65,19 @@ function AnswerPanel({
   defaults,
   first,
   estimate,
+  onSearch,
 }: {
   defaults: AreaDefaults;
   first: AnswerView;
   estimate: Estimate;
+  onSearch: (search: RentSearch) => void;
 }) {
   const [view, setView] = useState<AnswerView | null>(first);
+  // What the shown price belongs to: "search from this range" must use these, not the half-edited fields below.
+  const [shown, setShown] = useState<{ answer: PriceAnswer; form: AreaForm } | null>({
+    answer: defaults.answer,
+    form: defaults.form,
+  });
   const [area, setArea] = useState(String(defaults.form.areaM2).replace('.', ','));
   const [bedrooms, setBedrooms] = useState(String(defaults.form.bedroomCount ?? ''));
   const [bathrooms, setBathrooms] = useState(String(defaults.form.bathroomCount ?? ''));
@@ -87,16 +98,15 @@ function AnswerPanel({
       return setProblem(COUNT_INVALID);
     setProblem(null);
     setBusy(true);
-    const next = await estimate(defaults.wardId, defaults.category, {
-      areaM2,
-      bedroomCount,
-      bathroomCount,
-      furnishingStatus: furnishing,
-    });
+    const form = { areaM2, bedroomCount, bathroomCount, furnishingStatus: furnishing };
+    const next = await estimate(defaults.wardId, defaults.category, form);
     setBusy(false);
-    if ('view' in next) setView(next.view);
-    else {
+    if ('view' in next) {
+      setView(next.view);
+      setShown({ answer: next.answer, form });
+    } else {
       setView(null); // never leave an old price next to a message that says these values cannot be priced
+      setShown(null);
       setProblem(next.message);
     }
   };
@@ -112,6 +122,19 @@ function AnswerPanel({
           <Text className="mt-2 text-2xl font-bold text-foreground">{view.estimateLine}</Text>
           <Text className="text-sm text-foreground">{view.rangeLine}</Text>
           <Text className="text-xs text-muted-foreground">{view.perM2Line}</Text>
+          {shown ? (
+            <Pressable
+              onPress={() =>
+                onSearch(
+                  rentSearchFor(defaults.category, shown.answer.low, shown.answer.high, shown.form)
+                )
+              }
+              accessibilityRole="button"
+              accessibilityLabel={SEARCH_BUTTON}
+              className="mt-3 min-h-11 items-center justify-center self-start rounded-xl border border-primary px-4">
+              <Text className="text-sm font-semibold text-primary">{SEARCH_BUTTON}</Text>
+            </Pressable>
+          ) : null}
         </>
       ) : null}
 
@@ -182,10 +205,12 @@ function AnswerPanel({
 export default function AreaPriceResult({
   state,
   onViewList,
+  onSearch,
   estimate,
 }: {
   state: AreaPriceState;
   onViewList: () => void;
+  onSearch: (search: RentSearch) => void;
   estimate: Estimate;
 }) {
   if (state.status === 'idle') return null;
@@ -228,6 +253,7 @@ export default function AreaPriceResult({
             defaults={state.defaults}
             first={state.view}
             estimate={estimate}
+            onSearch={onSearch}
           />
           {link}
         </>

@@ -156,6 +156,64 @@ export function problemMessage(detail: unknown): string {
     : ANSWER_UNAVAILABLE;
 }
 
+/** The rent list filters (same ids as the rent page) that match what the visitor just priced. */
+export type RentSearch = {
+  category: 'house' | 'apartment' | 'room';
+  minPrice: number;
+  maxPrice: number;
+  areaRange: string;
+  beds?: string;
+  baths?: string;
+};
+
+const AREA_BUCKETS: [number, string][] = [
+  [30, 'under_30'],
+  [50, '30_50'],
+  [80, '50_80'],
+  [100, '80_100'],
+  [150, '100_150'],
+  [200, '150_200'],
+  [250, '200_250'],
+];
+/** 69 -> "50_80" (the list's area buckets; a value on a boundary belongs to the upper bucket). */
+export function areaRangeId(areaM2: number): string {
+  return AREA_BUCKETS.find(([upper]) => areaM2 < upper)?.[1] ?? 'over_250';
+}
+
+/**
+ * "Search from this range": the filters that reproduce what was priced. The price slider moves in whole millions,
+ * so the range is widened to the next whole millions (9,7 to 11,8 becomes 9 to 12). A room has no bedroom/bathroom filter.
+ */
+export function rentSearchFor(
+  category: Category,
+  low: number,
+  high: number,
+  form: AreaForm
+): RentSearch {
+  const search: RentSearch = {
+    category: category.toLowerCase() as RentSearch['category'],
+    minPrice: Math.max(0, Math.floor(low / 1e6)),
+    maxPrice: Math.min(100, Math.ceil(high / 1e6)),
+    areaRange: areaRangeId(form.areaM2),
+  };
+  const rooms = (n: number | null) => (n !== null && n >= 1 ? String(Math.min(3, n)) : undefined); // the list offers 1, 2 and 3+
+  if (category !== 'ROOM') {
+    search.beds = rooms(form.bedroomCount);
+    search.baths = rooms(form.bathroomCount);
+  }
+  return search;
+}
+
+/** Query string for the web rent page: "category=apartment&minPrice=9&maxPrice=12&areaRange=50_80&beds=2&baths=2". */
+export function rentSearchQuery(search: RentSearch): string {
+  return Object.entries(search)
+    .filter(([, v]) => v !== undefined)
+    .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
+    .join('&');
+}
+
+export const SEARCH_BUTTON = 'Tìm tin trong khoảng giá này';
+
 /** The form fields the visitor sees for a category, in order. */
 export const formFields = (
   category: Category
