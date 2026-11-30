@@ -23,11 +23,7 @@ import type { createListTickets, RequestFilter } from '@/lib/rental/useRentalReq
 import type { NextAction } from '@/services/rental/rental-onboarding.service';
 import type { ContractResponse } from '@/types/rental/contract.type';
 import type { PaymentRequest } from '@/types/rental/payment-request.type';
-import type {
-  RentalRequestConflict,
-  RentalRequestResponse,
-  RentalReviewRow,
-} from '@/types/rental/rental-request.type';
+import type { RentalRequestConflict, RentalRequestResponse } from '@/types/rental/rental-request.type';
 
 export type Mode = 'RECEIVED' | 'SENT';
 export const roleOf = (mode: Mode): Role => (mode === 'RECEIVED' ? 'LANDLORD' : 'TENANT');
@@ -433,25 +429,6 @@ export function tokenSubject(token: string | null | undefined): string | null {
     return null;
   }
 }
-
-// --- AI review (RentalRequestAiReviewModal.tsx) ---
-
-export function aiFacts({ facts }: Pick<RentalReviewRow, 'facts'>) {
-  const day = (value: string | null) => {
-    if (!value) return 'Chưa rõ';
-    const [year, month, date] = value.slice(0, 10).split('-');
-    return `${date}/${month}/${year}`;
-  };
-  const money = (value: number | null) => (value == null ? 'Chưa rõ' : `${numberVi(value)} đ`);
-  return [
-    facts.leaseMonths != null && `${facts.leaseMonths} tháng`,
-    facts.occupantCount != null && `${facts.occupantCount} người`,
-    `Dọn vào ${day(facts.moveInDate)}`,
-    `Cọc ${money(facts.depositAmount)}`,
-  ].filter(Boolean) as string[];
-}
-
-export const scorePercent = (score: number) => Math.max(0, Math.min(100, score));
 
 // --- Request form (RentalRequestModal.tsx) ---
 

@@ -8,7 +8,6 @@ import Icon from '@/components/Icon';
 import RentalDepositQuickViewModal from '@/components/rental/onboarding/RentalDepositQuickViewModal';
 import RentalPaymentModal from '@/components/rental/onboarding/RentalPaymentModal';
 import RentalStartChangeQuickModal from '@/components/rental/onboarding/RentalStartChangeQuickModal';
-import RentalRequestAiReviewModal from '@/components/rental/requests/RentalRequestAiReviewModal';
 import RentalRequestCard, {
   type RequestCardActions,
 } from '@/components/rental/requests/RentalRequestCard';
@@ -32,7 +31,6 @@ import ActionButton from '@/components/rental/shared/ActionButton';
 import { EmptyBlock, ErrorBlock, Skeleton } from '@/components/rental/shared/StateBlocks';
 import { ScreenHeader } from '@/components/Screen';
 import { PERMISSIONS } from '@/lib/permissions';
-import { getApiErrorMessage } from '@/lib/rental/apiError';
 import { contractDetailPath } from '@/lib/rental/contract-routes';
 import { LIST_LOAD_ERROR } from '@/lib/rental/useRentalRequestList';
 import type { RentalListMode, RentalScreenNavProps } from '@/lib/rental-nav/routes';
@@ -160,9 +158,8 @@ export default function RentalRequestsScreen({
   const [paymentTarget, setPaymentTarget] = useState<RentalRequestResponse | null>(null);
   const [depositQuickTarget, setDepositQuickTarget] = useState<RentalRequestResponse | null>(null);
   const [startChangeTarget, setStartChangeTarget] = useState<RentalRequestResponse | null>(null);
-  // Landlord: a listing with 2+ competing pending requests shows "Hỏi AI đánh giá".
+  // Landlord: a listing with 2+ competing pending requests shows "Hỏi AI đánh giá" (feature in development).
   const [conflicts, setConflicts] = useState<Record<string, RentalRequestConflict>>({});
-  const [reviewTarget, setReviewTarget] = useState<RentalRequestConflict | null>(null);
 
   // Looking at a request (detail or a quick view) clears its "đang chờ" dot on the Quản lý tab.
   const viewedId =
@@ -210,19 +207,6 @@ export default function RentalRequestsScreen({
     };
   }, [mode, requests, userId]);
 
-  const acceptFromReview = async (id: string) => {
-    const local = requests.find((item) => item.id === id);
-    try {
-      const request = local ?? (await rentalRequestService.getRequestById(id));
-      afterModalClose(() => void decisions.accept(request));
-    } catch (error) {
-      showDialog(
-        'Thông báo',
-        getApiErrorMessage(error, 'Không mở được yêu cầu để chấp thuận. Vui lòng thử lại.')
-      );
-    }
-  };
-
   // The 30 s poll and rental-request notifications share one silent refresh.
   useRentalRequestSync(refreshRequests, {
     enabled: !!userId,
@@ -239,7 +223,7 @@ export default function RentalRequestsScreen({
     openDetail: (r) => openDetail(r.id),
     openContract,
     openStartChange: setStartChangeTarget,
-    askAi: setReviewTarget,
+    askAi: () => showDialog('Thông báo', 'Tính năng đang phát triển.'),
     openListing: onOpenListing,
   };
 
@@ -369,16 +353,6 @@ export default function RentalRequestsScreen({
           mode={mode}
           onClose={() => setStartChangeTarget(null)}
           onUpdated={fetchRequests}
-        />
-      ) : null}
-
-      {reviewTarget ? (
-        <RentalRequestAiReviewModal
-          key={reviewTarget.listingId}
-          listingId={reviewTarget.listingId}
-          listingTitle={reviewTarget.listingTitle}
-          onClose={() => setReviewTarget(null)}
-          onAccept={(id) => void acceptFromReview(id)}
         />
       ) : null}
 

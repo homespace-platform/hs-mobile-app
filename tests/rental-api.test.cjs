@@ -12,7 +12,6 @@ const SRC = path.resolve(__dirname, '../src');
 
 const SERVICES = [
   'rental-request',
-  'rental-request-review',
   'rental-onboarding',
   'rental-workflow',
   'deposit-agreement',
@@ -282,12 +281,6 @@ test('rental request, AI review, onboarding, workflow and deposit agreement requ
     ['rejectRentalRequest', 'r1', 'Lý do'],
     ['getPolicy'],
   ]);
-  const history = Array.from({ length: 9 }, (_, i) => ({ role: 'user', content: `${i}` }));
-  await sameAll(sides, 'rental-request-review', [
-    ['review', 'l1'],
-    ['ask', 'l1', 'Ai tốt hơn?', history],
-  ]);
-  assert.equal(sides.web.log.calls.at(-1).data.history.length, 6);
   await sameAll(sides, 'rental-onboarding', [
     ['notifyDefault', 'r1', 'lý do'],
     ['disputeDefault', 'r1', 'lý do'],

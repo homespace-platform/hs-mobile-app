@@ -551,17 +551,7 @@ test('form: the browser constraints of the web inputs are enforced before submit
   for (const attribute of ['max={240}', 'type="email"']) assert.ok(web.includes(attribute));
 });
 
-test('AI facts, score bar and markdown lines', () => {
-  const facts = {
-    leaseMonths: null,
-    occupantCount: 2,
-    moveInDate: '2026-12-01T00:00:00',
-    depositAmount: null,
-  };
-  assert.deepEqual(plain(L.aiFacts({ facts })), ['2 người', 'Dọn vào 01/12/2026', 'Cọc Chưa rõ']);
-  assert.equal(L.aiFacts({ facts: { ...facts, depositAmount: 1500000 } })[2], 'Cọc 1.500.000 đ');
-  assert.equal(L.scorePercent(140), 100);
-  assert.equal(L.scorePercent(-1), 0);
+test('AI markdown lines', () => {
   const [heading, bullet, numbered] = L.markdownLines('## Tóm tắt\n\n- **An** [tin](/x)\n2. b');
   assert.ok(heading.heading);
   assert.deepEqual(plain(bullet), {
@@ -667,7 +657,7 @@ test('a listing opened from a rental record: viewer access, no owner UI, Back to
   assert.ok(app.includes("if (rentalStack.length && managementOrigin !== 'detail')"));
 });
 
-test('automatic draft loading and the AI close label match the web', () => {
+test('automatic draft loading matches the web', () => {
   const read = (file) => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8');
   const web = (name) => fs.readFileSync(path.join(WEB, 'components/rental-request', name), 'utf8');
   const button = read('src/components/rental/requests/RentalContractFallbackButton.tsx');
@@ -676,13 +666,6 @@ test('automatic draft loading and the AI close label match the web', () => {
   assert.ok(button.includes(`label="${draftLabel}"`));
   assert.match(button, /<ActionButton[^>]+\bbusy\s/);
   assert.doesNotMatch(button, /onClick=/);
-  const label = 'Đóng đánh giá AI';
-  assert.ok(web('RentalRequestAiReviewModal.tsx').includes(`aria-label="${label}"`));
-  assert.ok(
-    read('src/components/rental/requests/RentalRequestAiReviewModal.tsx').includes(
-      `closeLabel="${label}"`
-    )
-  );
   assert.ok(read('src/components/rental/shared/ModalShell.tsx').includes("closeLabel = 'Đóng'"));
 });
 
