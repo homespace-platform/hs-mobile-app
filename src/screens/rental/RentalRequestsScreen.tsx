@@ -10,6 +10,7 @@ import NegotiationList from '@/components/negotiation/NegotiationList';
 import RentalDepositQuickViewModal from '@/components/rental/onboarding/RentalDepositQuickViewModal';
 import RentalPaymentModal from '@/components/rental/onboarding/RentalPaymentModal';
 import RentalStartChangeQuickModal from '@/components/rental/onboarding/RentalStartChangeQuickModal';
+import RentalRequestAiReviewModal from '@/components/rental/requests/RentalRequestAiReviewModal';
 import RentalRequestCard, {
   type RequestCardActions,
 } from '@/components/rental/requests/RentalRequestCard';
@@ -176,7 +177,7 @@ export default function RentalRequestsScreen({
     fetchRequests,
     refreshRequests,
   } = list;
-  const { contractsByRequest, agreementsByRequest, rememberContract } =
+  const { contractsByRequest, agreementsByRequest, rememberContract, refreshContracts } =
     useRequestContracts(requests);
   const holdMinutes = useRentalHoldMinutes();
   const holdLabel = holdMinutes ? `${holdMinutes} phút` : null;
@@ -245,6 +246,7 @@ export default function RentalRequestsScreen({
   const [startChangeTarget, setStartChangeTarget] = useState<RentalRequestResponse | null>(null);
   // Landlord: listings with 2+ competing pending requests are offered an AI review once per screen visit, not per poll.
   const reviewPrompted = useRef(false);
+  const [reviewTarget, setReviewTarget] = useState<RentalRequestConflict | null>(null);
   const offerReview = useCallback(
     (rows: RentalRequestConflict[]) => {
       if (reviewPrompted.current || rows.length === 0) return;
@@ -259,12 +261,13 @@ export default function RentalRequestsScreen({
           { text: 'Để sau', style: 'cancel' },
           {
             text: 'Nhờ AI đánh giá',
-            onPress: () => showDialog('Thông báo', 'Tính năng đang phát triển.'),
+            // shortcut: with several competing listings only the first is reviewed; add a listing picker if that becomes common.
+            onPress: () => afterModalClose(() => setReviewTarget(rows[0])),
           },
         ]
       );
     },
-    [showDialog]
+    [showDialog, afterModalClose]
   );
 
   // Looking at a request (detail or a quick view) clears its "đang chờ" dot on the Quản lý tab.
@@ -287,6 +290,17 @@ export default function RentalRequestsScreen({
       closeDetail();
     },
   });
+  const acceptFromReview = async (id: string) => {
+    const local = requests.find((item) => item.id === id);
+    try {
+      void decisions.accept(local ?? (await rentalRequestService.getRequestById(id)));
+    } catch (error) {
+      showDialog(
+        'Thông báo',
+        getApiErrorMessage(error, 'Không mở được yêu cầu để chấp thuận. Vui lòng thử lại.')
+      );
+    }
+  };
   const { createDraft, creatingContractFor } = useContractDraft({
     mode,
     contractsByRequest,
@@ -365,7 +379,11 @@ export default function RentalRequestsScreen({
                 icon="refresh"
                 variant="secondary"
                 busy={loading && !viewer.failed}
-                onClick={() => (userId ? void fetchRequests() : viewer.retry())}
+                onClick={() => {
+                  if (!userId) return viewer.retry();
+                  void fetchRequests();
+                  refreshContracts();
+                }}
               />
             </View>
 
@@ -454,6 +472,15 @@ export default function RentalRequestsScreen({
         )}
       </ScrollView>
 
+      {reviewTarget ? (
+        <RentalRequestAiReviewModal
+          key={reviewTarget.listingId}
+          listingId={reviewTarget.listingId}
+          listingTitle={reviewTarget.listingTitle}
+          onClose={() => setReviewTarget(null)}
+          onAccept={(id) => afterModalClose(() => void acceptFromReview(id))}
+        />
+      ) : null}
       {depositQuickTarget ? (
         <RentalDepositQuickViewModal
           key={depositQuickTarget.id}

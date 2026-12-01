@@ -100,6 +100,11 @@ export default function AccountSecurityScreen({ onBack }: { onBack: () => void }
               Nhà cung cấp: {kyc.providerLabel ?? kyc.provider}
             </Text>
           ) : null}
+          {kyc && kyc.status !== 'VERIFIED' ? (
+            <Text className="mt-1 text-sm font-semibold text-foreground">
+              Nhà cung cấp xác minh: VNPT eKYC
+            </Text>
+          ) : null}
           {kyc?.rejectionReason ? (
             <Text className="mt-2 text-sm text-danger">{kyc.rejectionReason}</Text>
           ) : null}

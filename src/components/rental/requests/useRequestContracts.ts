@@ -48,6 +48,45 @@ export function useRequestContracts(requests: RentalRequestResponse[]) {
     };
   }, [active, lookup]);
 
+  // A confirmed first payment without a lease means Core is drafting it right now: ask often so the card flips quickly.
+  const waiting = useMemo(
+    () =>
+      requests
+        .filter(
+          (r) =>
+            r.status === 'ACCEPTED' &&
+            r.initialPayment?.status === 'CONFIRMED' &&
+            !maps.contracts[r.id]
+        )
+        .map((r) => r.id)
+        .join(','),
+    [requests, maps.contracts]
+  );
+
+  useEffect(() => {
+    if (!waiting) return;
+    let cancelled = false;
+    let busy = false;
+    // shortcut: fast polling stops after 2 minutes (e.g. missing template); the 30 s poll above carries on.
+    const stopAt = Date.now() + 120000;
+    const interval = setInterval(() => {
+      if (Date.now() > stopAt) return clearInterval(interval);
+      if (busy || !isAppVisible()) return;
+      busy = true;
+      void lookup(waiting.split(','), () => cancelled).finally(() => {
+        busy = false;
+      });
+    }, 4000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [waiting, lookup]);
+
+  const refreshContracts = useCallback(() => {
+    if (all) void lookup(all.split(','), () => false);
+  }, [all, lookup]);
+
   const rememberContract = useCallback((requestId: string, contract: ContractResponse) => {
     setMaps((previous) => ({
       ...previous,
@@ -58,5 +97,6 @@ export function useRequestContracts(requests: RentalRequestResponse[]) {
     contractsByRequest: maps.contracts,
     agreementsByRequest: maps.agreements,
     rememberContract,
+    refreshContracts,
   };
 }

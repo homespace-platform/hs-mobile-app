@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import {
   AREA_INVALID,
   AREA_LABEL,
@@ -184,11 +184,7 @@ function AnswerPanel({
           accessibilityRole="button"
           accessibilityLabel="Tính lại giá"
           className={`mt-3 min-h-11 items-center justify-center rounded-xl bg-brand px-4 ${busy ? 'opacity-60' : ''}`}>
-          {busy ? (
-            <ActivityIndicator className="text-on-brand" />
-          ) : (
-            <Text className="text-sm font-semibold text-on-brand">Tính lại giá</Text>
-          )}
+          <Text className="text-sm font-semibold text-on-brand">{busy ? 'Đang tính…' : 'Tính lại giá'}</Text>
         </Pressable>
         {problem ? (
           <Text accessibilityRole="alert" className="mt-2 text-sm text-danger">

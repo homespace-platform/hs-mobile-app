@@ -138,3 +138,41 @@ export interface RentalRequestConflict {
   pendingCount: number;
   requestIds: string[];
 }
+
+export interface RentalReviewRow {
+  requestId: string;
+  renterName: string;
+  rank: number;
+  /** 0–100 from fixed weights; always present. */
+  score: number;
+  /** 0–100 landlord-benefit score from the AI, only when source is "AI". */
+  aiScore?: number;
+  aiConfidence?: number;
+  breakdown: Record<string, number>;
+  facts: {
+    leaseMonths: number | null;
+    occupantCount: number | null;
+    moveInDate: string | null;
+    depositAmount: number | null;
+    monthlyRent: number | null;
+    estimatedLeaseTotal: number | null;
+    createdAt: string | null;
+  };
+  renterNote: string | null;
+  strengths: string[];
+  weaknesses: string[];
+}
+
+export interface RentalReview {
+  listingId: string;
+  listingTitle: string | null;
+  count: number;
+  source: 'AI' | 'FORMULA';
+  weights: Record<string, number>;
+  recommendedRequestId: string;
+  margin: number;
+  closeCall: boolean;
+  ranking: RentalReviewRow[];
+  decisiveCriteria: string[];
+  summary: string;
+}

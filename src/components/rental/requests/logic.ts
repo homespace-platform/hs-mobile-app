@@ -9,6 +9,7 @@ import {
   primaryCardAction,
   transferWindowClosed,
 } from '@/lib/rental/rental-request-presentation';
+import { numberVi } from '@/lib/rental/format';
 import { formatVND } from '@/lib/rental/rental-request.helper';
 import { describeNextAction, type DetailTab, type Role } from '@/lib/rental/rental-labels';
 import {
@@ -22,7 +23,12 @@ import type { createListTickets, RequestFilter } from '@/lib/rental/useRentalReq
 import type { NextAction } from '@/services/rental/rental-onboarding.service';
 import type { ContractResponse } from '@/types/rental/contract.type';
 import type { PaymentRequest } from '@/types/rental/payment-request.type';
-import type { RentalRequestConflict, RentalRequestResponse } from '@/types/rental/rental-request.type';
+import type {
+  RentalRequestConflict,
+  RentalRequestResponse,
+  RentalReview,
+  RentalReviewRow,
+} from '@/types/rental/rental-request.type';
 
 export type Mode = 'RECEIVED' | 'SENT';
 export const roleOf = (mode: Mode): Role => (mode === 'RECEIVED' ? 'LANDLORD' : 'TENANT');
@@ -123,6 +129,29 @@ export function localConflicts(
         },
       ])
   );
+}
+
+// --- AI review of competing requests (RentalRequestAiReviewModal.tsx) ---
+
+/** The AI's own score when the ranking came from the AI, otherwise the fixed-weight score. */
+export const reviewScore = (review: Pick<RentalReview, 'source'>, row: RentalReviewRow) =>
+  review.source === 'AI' && row.aiScore != null ? row.aiScore : row.score;
+
+const reviewMoney = (value: number | null) => (value == null ? 'Chưa rõ' : `${numberVi(value)} đ`);
+const reviewDay = (value: string | null) => {
+  if (!value) return 'Chưa rõ';
+  const [year, month, date] = value.slice(0, 10).split('-');
+  return `${date}/${month}/${year}`;
+};
+
+/** Fact chips of one ranked request (:20-27). */
+export function reviewFacts({ facts }: RentalReviewRow): string[] {
+  return [
+    facts.leaseMonths != null && `${facts.leaseMonths} tháng`,
+    facts.occupantCount != null && `${facts.occupantCount} người`,
+    `Dọn vào ${reviewDay(facts.moveInDate)}`,
+    `Cọc ${reviewMoney(facts.depositAmount)}`,
+  ].filter(Boolean) as string[];
 }
 
 // --- Contract lookup (useRequestContracts.ts) ---

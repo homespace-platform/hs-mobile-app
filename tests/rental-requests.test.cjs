@@ -304,6 +304,35 @@ test('fallback conflicts need two pending requests of one listing', () => {
   assert.ok(!L.needsDeadlinePolling([{ status: 'COMPLETED' }]));
 });
 
+test('AI review shows the AI score only for an AI ranking, and web fact chips', () => {
+  const row = {
+    score: 62,
+    aiScore: 81,
+    facts: {
+      leaseMonths: 12,
+      occupantCount: null,
+      moveInDate: '2026-12-15T00:00:00',
+      depositAmount: 5000000,
+    },
+  };
+  assert.equal(L.reviewScore({ source: 'AI' }, row), 81);
+  assert.equal(L.reviewScore({ source: 'FORMULA' }, row), 62);
+  assert.equal(L.reviewScore({ source: 'AI' }, { ...row, aiScore: undefined }), 62);
+  assert.deepEqual(plain(L.reviewFacts(row)), [
+    '12 tháng',
+    'Dọn vào 15/12/2026',
+    'Cọc 5.000.000 đ',
+  ]);
+  assert.deepEqual(
+    plain(
+      L.reviewFacts({
+        facts: { leaseMonths: null, occupantCount: 2, moveInDate: null, depositAmount: null },
+      })
+    ),
+    ['2 người', 'Dọn vào Chưa rõ', 'Cọc Chưa rõ']
+  );
+});
+
 test('accept summary, totals, payee-account error and draft notices', () => {
   const summary = plain(L.acceptSummary(request()));
   assert.equal(summary.vehicles, 'Không xe máy · 1 ô tô');
@@ -652,15 +681,27 @@ test('a listing opened from a rental record: viewer access, no owner UI, Back to
   assert.ok(app.includes("if (rentalStack.length && managementOrigin !== 'detail')"));
 });
 
-test('automatic draft loading matches the web', () => {
+test('create-contract button and fast draft polling match the web', () => {
   const read = (file) => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8');
   const web = (name) => fs.readFileSync(path.join(WEB, 'components/rental-request', name), 'utf8');
   const button = read('src/components/rental/requests/RentalContractFallbackButton.tsx');
-  const draftLabel = 'Đang tạo hợp đồng tự động';
-  assert.ok(web('RentalContractFallbackButton.tsx').includes(draftLabel));
-  assert.ok(button.includes(`label="${draftLabel}"`));
-  assert.match(button, /<ActionButton[^>]+\bbusy\s/);
-  assert.doesNotMatch(button, /onClick=/);
+  for (const label of ['Tạo hợp đồng', 'Đang tạo hợp đồng…']) {
+    assert.ok(web('RentalContractFallbackButton.tsx').includes(`"${label}"`), label);
+    assert.ok(button.includes(`'${label}'`), label);
+  }
+  assert.match(button, /busy=\{busy\}/);
+  assert.match(button, /onClick=\{\(\) => onCreate\(request\)\}/);
+  // 4 s poll while a confirmed first payment waits for its lease, stopped after 2 minutes, as on web.
+  const hook = read('src/components/rental/requests/useRequestContracts.ts');
+  const webHook = web('useRequestContracts.ts');
+  for (const rule of [
+    '}, 4000);',
+    'Date.now() + 120000',
+    "initialPayment?.status === 'CONFIRMED'",
+  ]) {
+    assert.ok(hook.includes(rule), rule);
+    assert.ok(webHook.includes(rule.replace(/'/g, '"')), rule);
+  }
   assert.ok(read('src/components/rental/shared/ModalShell.tsx').includes("closeLabel = 'Đóng'"));
 });
 

@@ -7,12 +7,14 @@ import type { RentalRequestResponse } from '@/types/rental/rental-request.type';
 
 import type { Mode } from './logic';
 
-/** Shows the automatic draft status while the contract is still missing. */
+/** Landlord's explicit retry that creates the lease draft; renders nothing unless the server state allows it. */
 export default function RentalContractFallbackButton({
   request,
   mode,
   contract,
   view,
+  busy,
+  disabled,
   onCreate,
   className,
 }: {
@@ -26,5 +28,15 @@ export default function RentalContractFallbackButton({
   className?: string;
 }) {
   if (!onCreate || !canOfferContractFallback(request, mode, contract, view)) return null;
-  return <ActionButton label="Đang tạo hợp đồng tự động" busy className={className} />;
+  return (
+    <ActionButton
+      label={busy ? 'Đang tạo hợp đồng…' : 'Tạo hợp đồng'}
+      icon="document-text-outline"
+      busy={busy}
+      disabled={disabled}
+      hint="Thử tạo bản nháp theo luồng hiện tại. Nếu chưa có mẫu đã phát hành, cần quản trị viên bổ sung mẫu."
+      onClick={() => onCreate(request)}
+      className={className}
+    />
+  );
 }

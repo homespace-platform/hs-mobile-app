@@ -5,6 +5,7 @@ import type {
   RentalRequestResponse,
   RentalRequestConflict,
   RentalRequestStatus,
+  RentalReview,
 } from '@/types/rental/rental-request.type';
 
 const rentalRequestService = {
@@ -117,6 +118,15 @@ const rentalRequestService = {
       '/api/v1/rental-requests/owner/conflicts'
     );
     return response.data.result ?? [];
+  },
+
+  /** AI ranking of competing PENDING requests of one listing (read-only; never accepts or rejects). */
+  async reviewCompeting(listingId: string): Promise<RentalReview> {
+    const response = await axiosClient.post<ApiResponse<RentalReview>>(
+      '/api/v1/ai/agent/rental-requests/review',
+      { listingId }
+    );
+    return response.data.result!;
   },
 
   /**
