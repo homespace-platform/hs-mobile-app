@@ -49,7 +49,7 @@ EXPO_PUBLIC_ANDROID_API_HOST=
 
 # Giá trị này chỉ phục vụ ký APK trên máy, KHÔNG đặt tiền tố EXPO_PUBLIC_.
 # Thay đường dẫn bằng kết quả tạo keystore ở mục 3.
-ANDROID_KEYSTORE_PATH=C:/Users/nvmin/.homespace-signing/homespace-beta.jks
+ANDROID_KEYSTORE_PATH=C:/Users/TEN_USER/.homespace-signing/homespace-beta.jks
 ANDROID_KEY_ALIAS=homespace-beta
 ANDROID_KEYSTORE_PASSWORD='DIEN_MAT_KHAU_KEYSTORE'
 ANDROID_KEY_PASSWORD='DIEN_MAT_KHAU_CUA_KEY'
