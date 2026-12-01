@@ -137,7 +137,15 @@ export function localConflicts(
 export const reviewScore = (review: Pick<RentalReview, 'source'>, row: RentalReviewRow) =>
   review.source === 'AI' && row.aiScore != null ? row.aiScore : row.score;
 
-const reviewMoney = (value: number | null) => (value == null ? 'Chưa rõ' : `${numberVi(value)} đ`);
+/** Without an AI score the rows are a plain comparison: earliest request first, unknown dates last. */
+export function comparisonRows(review: Pick<RentalReview, 'source' | 'ranking'>) {
+  if (review.source === 'AI') return review.ranking;
+  const time = (row: RentalReviewRow) =>
+    row.facts.createdAt ? Date.parse(row.facts.createdAt) : Infinity;
+  return [...review.ranking].sort((a, b) => time(a) - time(b));
+}
+
+const reviewMoney =(value: number | null) => (value == null ? 'Chưa rõ' : `${numberVi(value)} đ`);
 const reviewDay = (value: string | null) => {
   if (!value) return 'Chưa rõ';
   const [year, month, date] = value.slice(0, 10).split('-');

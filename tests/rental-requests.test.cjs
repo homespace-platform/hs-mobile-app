@@ -331,6 +331,12 @@ test('AI review shows the AI score only for an AI ranking, and web fact chips', 
     ),
     ['2 người', 'Dọn vào Chưa rõ', 'Cọc Chưa rõ']
   );
+  const at = (requestId, createdAt) => ({ requestId, facts: { createdAt } });
+  const ranking = [at('a', '2026-11-03T10:00:00Z'), at('b', null), at('c', '2026-11-01T08:00:00Z')];
+  const ids = (source) => L.comparisonRows({ source, ranking }).map((r) => r.requestId);
+  assert.deepEqual(plain(ids('FORMULA')), ['c', 'a', 'b']);
+  assert.deepEqual(plain(ids('AI')), ['a', 'b', 'c']);
+  assert.deepEqual(plain(ranking.map((r) => r.requestId)), ['a', 'b', 'c']);
 });
 
 test('accept summary, totals, payee-account error and draft notices', () => {

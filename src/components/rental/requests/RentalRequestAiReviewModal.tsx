@@ -10,7 +10,7 @@ import rentalRequestService from '@/services/rental/rental-request.service';
 import type { RentalReview } from '@/types/rental/rental-request.type';
 
 import AiText from './AiText';
-import { reviewFacts, reviewScore } from './logic';
+import { comparisonRows, reviewFacts, reviewScore } from './logic';
 
 /** Ranking of competing PENDING requests of one listing. Read-only: accepting still goes through the normal dialog. */
 export default function RentalRequestAiReviewModal({
@@ -59,18 +59,18 @@ export default function RentalRequestAiReviewModal({
 
   return (
     <ModalShell
-      icon="sparkles"
+      icon={byAi ? 'sparkles' : undefined}
       title={
         <View className="shrink">
           <Text accessibilityRole="header" className="text-base font-bold text-foreground">
-            AI đánh giá yêu cầu thuê
+            {byAi ? 'AI đánh giá yêu cầu thuê' : 'So sánh yêu cầu thuê'}
           </Text>
           <Text numberOfLines={1} className="text-xs text-muted-foreground">
             {listingTitle}
           </Text>
         </View>
       }
-      closeLabel="Đóng đánh giá AI"
+      closeLabel={byAi ? 'Đóng đánh giá AI' : 'Đóng so sánh'}
       onClose={onClose}
       footer={
         <>
@@ -99,43 +99,55 @@ export default function RentalRequestAiReviewModal({
 
         {review ? (
           <>
-            <View className="gap-2 rounded-xl border border-success bg-success-soft p-4">
-              <View className="flex-row items-center gap-2">
-                <Icon name="checkmark-circle" size={16} className="text-success" />
-                <Text className="text-sm font-bold text-success">Đề xuất cho chủ nhà</Text>
+            {byAi ? (
+              <View className="gap-2 rounded-xl border border-success bg-success-soft p-4">
+                <View className="flex-row items-center gap-2">
+                  <Icon name="checkmark-circle" size={16} className="text-success" />
+                  <Text className="text-sm font-bold text-success">Đề xuất cho chủ nhà</Text>
+                </View>
+                <AiText content={review.summary} />
               </View>
-              <AiText content={review.summary} />
-            </View>
+            ) : (
+              <Text className="rounded-xl border border-border bg-muted p-4 text-sm text-foreground">
+                AI tạm thời chưa chấm điểm được. Dưới đây là thông tin các yêu cầu để bạn tự so sánh.
+              </Text>
+            )}
 
             <View className="gap-3">
-              {review.ranking.map((row) => {
+              {comparisonRows(review).map((row) => {
                 const score = reviewScore(review, row);
                 return (
                   <View
                     key={row.requestId}
-                    className={`gap-2 rounded-xl border p-4 ${row.rank === 1 ? 'border-success' : 'border-border'}`}>
+                    className={`gap-2 rounded-xl border p-4 ${byAi && row.rank === 1 ? 'border-success' : 'border-border'}`}>
                     <View className="flex-row items-center justify-between gap-2">
                       <View className="shrink flex-row items-center gap-2">
-                        <View className="h-6 w-6 items-center justify-center rounded-full bg-primary-soft">
-                          <Text className="text-xs text-primary">{row.rank}</Text>
-                        </View>
+                        {byAi ? (
+                          <View className="h-6 w-6 items-center justify-center rounded-full bg-primary-soft">
+                            <Text className="text-xs text-primary">{row.rank}</Text>
+                          </View>
+                        ) : null}
                         <Text className="shrink text-sm font-semibold text-foreground">
                           {row.renterName}
                         </Text>
                       </View>
-                      <Text className="text-xs font-semibold text-muted-foreground">
-                        {score}/100
-                      </Text>
+                      {byAi ? (
+                        <Text className="text-xs font-semibold text-muted-foreground">
+                          {score}/100
+                        </Text>
+                      ) : null}
                     </View>
-                    <View
-                      className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
-                      accessibilityElementsHidden
-                      importantForAccessibility="no-hide-descendants">
+                    {byAi ? (
                       <View
-                        className="h-full rounded-full bg-primary"
-                        style={{ width: `${Math.max(0, Math.min(100, score))}%` }}
-                      />
-                    </View>
+                        className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                        accessibilityElementsHidden
+                        importantForAccessibility="no-hide-descendants">
+                        <View
+                          className="h-full rounded-full bg-primary"
+                          style={{ width: `${Math.max(0, Math.min(100, score))}%` }}
+                        />
+                      </View>
+                    ) : null}
                     <View className="flex-row flex-wrap gap-1.5">
                       {reviewFacts(row).map((item) => (
                         <Text
@@ -180,9 +192,8 @@ export default function RentalRequestAiReviewModal({
               <Icon name="warning-outline" size={14} className="mt-0.5 text-muted-foreground" />
               <Text className="flex-1 text-xs text-muted-foreground">
                 {byAi
-                  ? 'Điểm do AI chấm theo lợi ích chủ nhà từ thời hạn, số người ở, ngày dọn vào, tiền cọc, phương tiện và lời nhắn. '
-                  : 'AI chưa sẵn sàng nên điểm được tính theo trọng số cố định. '}
-                Đây chỉ là gợi ý; bạn là người quyết định chấp thuận hay từ chối.
+                  ? 'Điểm do AI chấm theo lợi ích chủ nhà từ thời hạn, số người ở, ngày dọn vào, tiền cọc, phương tiện và lời nhắn. Đây chỉ là gợi ý; bạn là người quyết định chấp thuận hay từ chối.'
+                  : 'Đây chỉ là thông tin để tham khảo; bạn là người quyết định chấp thuận hay từ chối.'}
               </Text>
             </View>
           </>
