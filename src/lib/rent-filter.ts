@@ -8,7 +8,7 @@ export type RentSort = 'newest' | 'price_asc' | 'price_desc' | 'area_desc';
 export type RentFilter = {
   category: RentCategory;
   minPrice: number; // millions VND / month
-  maxPrice: number; // millions VND / month; 100 means "no upper bound"
+  maxPrice: number; // millions VND / month; MAX_PRICE means "no upper bound"
   areaRange: string;
   beds: string;
   baths: string;
@@ -29,8 +29,8 @@ export type RentFilter = {
 
 export type RentOption = { id: string; label: string };
 
-export const MAX_PRICE = 100;
-export const PRICE_PRESETS = [0, 5, 10, 20, 40, 70, 100];
+export const MAX_PRICE = 50; // same as web lib/rent-filter-state.ts
+export const PRICE_PRESETS = [0, 3, 5, 10, 20, 30, 50];
 
 export const DEFAULT_RENT_FILTER: RentFilter = {
   category: 'all',

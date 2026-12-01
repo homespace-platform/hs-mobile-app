@@ -1,4 +1,5 @@
 import axiosClient from '@/lib/axios-client';
+import type { PrecheckRequest, PrecheckResult } from '@/lib/listing-precheck';
 import type { ApiResponse } from '@/types/api';
 
 export type AiMessage = {
@@ -39,6 +40,16 @@ export async function askAi(question: string, conversationId: string) {
     '/api/v1/ai/agent/ask',
     { question, conversationId },
     { timeout: 120000 }
+  );
+  return response.data.result;
+}
+
+/** AI precheck of a listing before "Gửi duyệt" (15 s; callers continue on any error). */
+export async function precheckListing(request: PrecheckRequest) {
+  const response = await axiosClient.post<ApiResponse<PrecheckResult>>(
+    '/api/v1/ai/agent/listings/precheck',
+    request,
+    { timeout: 15000 }
   );
   return response.data.result;
 }

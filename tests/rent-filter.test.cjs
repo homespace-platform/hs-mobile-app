@@ -35,7 +35,7 @@ test('defaults match the web DEFAULT_RENT_FILTER', () => {
   assert.deepEqual(plain(DEFAULTS), {
     category: 'all',
     minPrice: 0,
-    maxPrice: 100,
+    maxPrice: 50,
     areaRange: 'all',
     beds: 'all',
     baths: 'all',
@@ -153,7 +153,7 @@ test('activeFilterCount counts each group like the web badge', () => {
   const groups = [
     { category: 'house' },
     { minPrice: 1 },
-    { maxPrice: 99 },
+    { maxPrice: 49 },
     { areaRange: 'under_30' },
     { beds: '1' },
     { baths: '3' },
@@ -170,7 +170,7 @@ test('activeFilterCount counts each group like the web badge', () => {
   ];
   for (const patch of groups) assert.equal(count(patch), 1, JSON.stringify(patch));
   assert.equal(count({ minPrice: 5, maxPrice: 10 }), 1, 'price range is one group');
-  assert.equal(count({ minPrice: 0, maxPrice: 100 }), 0);
+  assert.equal(count({ minPrice: 0, maxPrice: 50 }), 0);
   assert.equal(count({ category: 'all', areaRange: 'all', beds: 'all' }), 0);
   assert.equal(count({ hasVideoOnly: true, sortBy: 'price_desc', searchQuery: 'abc' }), 0);
   assert.equal(count({ category: 'room', beds: '2', baths: '1', hasGarage: true }), 4);
@@ -259,7 +259,7 @@ test('toQueryParams: categories and typical filters', () => {
   );
 });
 
-test('toQueryParams: price maps millions to VND and ignores the 0 / 100 bounds', () => {
+test('toQueryParams: price maps millions to VND and ignores the 0 / 50 bounds', () => {
   assert.deepEqual(query({ minPrice: 5 }), { priceMin: 5_000_000, sort: 'newest' });
   assert.deepEqual(query({ maxPrice: 20 }), { priceMax: 20_000_000, sort: 'newest' });
   assert.deepEqual(query({ minPrice: 5, maxPrice: 20 }), {
@@ -267,8 +267,8 @@ test('toQueryParams: price maps millions to VND and ignores the 0 / 100 bounds',
     priceMax: 20_000_000,
     sort: 'newest',
   });
-  assert.deepEqual(query({ minPrice: 0, maxPrice: 100 }), { sort: 'newest' });
-  assert.equal(query({ maxPrice: 99 }).priceMax, 99_000_000);
+  assert.deepEqual(query({ minPrice: 0, maxPrice: 50 }), { sort: 'newest' });
+  assert.equal(query({ maxPrice: 49 }).priceMax, 49_000_000);
   assert.equal(query({ minPrice: 0.5 }).priceMin, 500_000);
   // min > max falls back to the full range (web readRentState)
   assert.deepEqual(query({ minPrice: 30, maxPrice: 10 }), { sort: 'newest' });
@@ -388,7 +388,7 @@ test('the home price reference opens the list with the priced range already chos
   const plainSeed = plain(rentSeedFromBrowse({ cityId: '79', category: 'ROOM' })).filter;
   assert.deepEqual(
     [plainSeed.minPrice, plainSeed.maxPrice, plainSeed.areaRange, plainSeed.beds, plainSeed.baths],
-    [0, 100, 'all', 'all', 'all']
+    [0, 50, 'all', 'all', 'all']
   );
   const bad = plain(
     rentSeedFromBrowse({
@@ -399,5 +399,5 @@ test('the home price reference opens the list with the priced range already chos
       beds: '9',
     })
   ).filter;
-  assert.deepEqual([bad.minPrice, bad.maxPrice, bad.areaRange, bad.beds], [0, 100, 'all', 'all']);
+  assert.deepEqual([bad.minPrice, bad.maxPrice, bad.areaRange, bad.beds], [0, 50, 'all', 'all']);
 });

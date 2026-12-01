@@ -6,6 +6,11 @@ import { Keyboard, type ScrollView, type View } from 'react-native';
 import { useDialog } from '@/components/AppDialog';
 import { useAnchorController } from '@/components/rental/contract/anchors';
 import { useActionDialog } from '@/components/rental/shared/ActionDialog';
+import {
+  findInappropriateFields,
+  inappropriateFieldsOf,
+  inappropriateMessage,
+} from '@/lib/inappropriate-words';
 import { startKyc, subscribeKycFinished } from '@/lib/kyc/client';
 import {
   buildDescriptionRequest,
@@ -35,6 +40,13 @@ import {
   type PropertyCategoryKey,
 } from '@/lib/listing-form';
 import { createLatest } from '@/lib/listing-latest';
+import {
+  buildPrecheckRequest,
+  PRECHECK_BUSY,
+  PRECHECK_TITLE,
+  precheckBlock,
+  precheckMessage,
+} from '@/lib/listing-precheck';
 import { buildCreateListingPayload } from '@/lib/listing-payload';
 import { toPriceRequest } from '@/lib/price-suggestion';
 import {
@@ -58,6 +70,7 @@ import {
   type ListingCatalog,
   type ListingSubmissionAction,
 } from '@/services/listingCreateApi';
+import { precheckListing } from '@/services/aiApi';
 import { branchLayoutApi } from '@/services/branchMonitorApi';
 import { getAccessibleListing } from '@/services/listingApi';
 import { fetchListingDescription } from '@/services/listingDescriptionApi';
@@ -418,8 +431,7 @@ export function useListingEditor({
   async function submit(thenBuy?: QuotaPurchase) {
     const session = latest.current.data?.session;
     if (savingRef.current || !session) return;
-    // Create and duplicate send directly; only an edit keeps a confirmation.
-    if (session.mode !== 'edit') return save('SUBMIT_FOR_REVIEW', thenBuy);
+    if (warnInappropriate()) return;
     const check = validate('SUBMIT_FOR_REVIEW');
     if (!check.ok) {
       setQuotaOpen(false);
@@ -428,6 +440,10 @@ export function useListingEditor({
     setErrors({});
     setFlash(null);
     Keyboard.dismiss();
+    // The AI looks only at a form that passed the local checks, before any confirmation.
+    if (!(await precheck())) return;
+    // Create and duplicate send directly; only an edit keeps a confirmation.
+    if (session.mode !== 'edit') return saveRef.current('SUBMIT_FOR_REVIEW', thenBuy);
     // Locked while the server is asked whether a pending edit exists now.
     savingRef.current = true;
     setSaving('SUBMIT_FOR_REVIEW');
@@ -452,6 +468,42 @@ export function useListingEditor({
     if (await confirm(editSubmitConfirm(fresh)))
       await saveRef.current('SUBMIT_FOR_REVIEW', thenBuy);
   }
+  /** AI precheck; false only when the AI asks for changes. Any AI error or timeout continues. */
+  async function precheck() {
+    const now = latest.current;
+    savingRef.current = true;
+    setSaving('SUBMIT_FOR_REVIEW');
+    setSavingText(PRECHECK_BUSY);
+    const result = await Promise.resolve()
+      .then(() => precheckListing(precheckRequestOf(now.state!, now.data!, now.catalog)))
+      .catch(() => null);
+    savingRef.current = false;
+    if (!mounted.current) return false;
+    setSaving(null);
+    setSavingText('');
+    const reasons = precheckBlock(result);
+    if (!reasons) return true;
+    setQuotaOpen(false);
+    showDialog(PRECHECK_TITLE, precheckMessage(reasons), [{ text: 'Đã hiểu' }], 'warning');
+    return false;
+  }
+
+  /** Shows the warning and opens the first field with a banned word; true when one was found. */
+  function warnInappropriate() {
+    const fields = inappropriateFieldsOf(latest.current.state!);
+    const labels = findInappropriateFields(fields);
+    if (!labels.length) return false;
+    // Labels keep the shared web wording order; the jump goes to the earliest step.
+    const first = fields
+      .filter((field) => labels.includes(field.label))
+      .sort((a, b) => a.step - b.step)[0];
+    setQuotaOpen(false);
+    if (!singlePage() && first.step !== latest.current.step) goToStep(first.step);
+    setFocus([first.anchor]);
+    showDialog('Thông báo', inappropriateMessage(labels), undefined, 'warning');
+    return true;
+  }
+
   const submitRef = useRef(submit);
   submitRef.current = submit;
 
@@ -642,6 +694,23 @@ export function useListingEditor({
       else setBuying(addon ? 'addon' : 'plan');
     },
   };
+}
+
+/** The precheck body, from the payload the editor sends to core. Throws are caught by the caller. */
+function precheckRequestOf(state: ListingFormState, data: Loaded, catalog: ListingCatalog | null) {
+  const payload = buildCreateListingPayload(
+    buildPayloadParams(state, data.session, catalog, data.savedAddress, 'SUBMIT_FOR_REVIEW', [])
+  );
+  const address =
+    state.basicInfo.branchId || state.addressMode === 'new'
+      ? state.selectedAddress
+      : data.savedAddress;
+  // The payload is built before upload, so the images are counted in the form.
+  return buildPrecheckRequest(payload, {
+    wardId: address?.wardId,
+    imageCount: state.basicInfo.images.length,
+    policyDefinitions: catalog?.policies ?? [],
+  });
 }
 
 /** Web ListingEditor priceRequest/priceContext: only for an ENTERED area and a known address. Hint only, never throws. */

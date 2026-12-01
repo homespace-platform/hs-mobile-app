@@ -302,7 +302,7 @@ export default function RentFilterPanel({
                   <PriceInput
                     label="Tối đa"
                     value={draft.maxPrice >= MAX_PRICE ? '' : String(draft.maxPrice)}
-                    placeholder="100+"
+                    placeholder={`${MAX_PRICE}+`}
                     onChangeText={setMax}
                   />
                 </View>
@@ -314,7 +314,7 @@ export default function RentFilterPanel({
                   {PRICE_PRESETS.map((preset) => (
                     <Chip
                       key={preset}
-                      label={preset === 0 ? '0' : `${preset} tr`}
+                      label={preset === 0 ? '0' : preset >= MAX_PRICE ? `${MAX_PRICE}+ tr` : `${preset} tr`}
                       selected={false}
                       // Same rule as the web preset labels: below max sets min, otherwise sets max.
                       onPress={() =>

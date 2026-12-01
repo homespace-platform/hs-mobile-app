@@ -2,6 +2,7 @@
 import { Text, View } from 'react-native';
 
 import ActionButton from '@/components/rental/shared/ActionButton';
+import { PRECHECK_BUSY } from '@/lib/listing-precheck';
 import { LAST_STEP } from '@/lib/listing-validation';
 import type { ListingSubmissionAction } from '@/services/listingCreateApi';
 
@@ -71,13 +72,15 @@ export default function EditorActions({
         ) : (
           <ActionButton
             label={
-              sending
-                ? edit
-                  ? 'Đang cập nhật...'
-                  : 'Đang gửi duyệt...'
-                : edit
-                  ? 'Cập nhật & Gửi duyệt'
-                  : 'Gửi duyệt'
+              sending && savingText === PRECHECK_BUSY
+                ? PRECHECK_BUSY
+                : sending
+                  ? edit
+                    ? 'Đang cập nhật...'
+                    : 'Đang gửi duyệt...'
+                  : edit
+                    ? 'Cập nhật & Gửi duyệt'
+                    : 'Gửi duyệt'
             }
             busy={sending}
             disabled={busy}
