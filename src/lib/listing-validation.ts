@@ -10,11 +10,11 @@ import { withSystemRules, type ListingPolicyDefinition } from '@/lib/listing-pol
 import type { ListingSubmissionAction } from '@/services/listingCreateApi';
 
 export const WIZARD_STEPS = [
-  { id: 1, label: 'Thông tin cơ bản' },
+  { id: 1, label: 'Thông tin & vị trí' },
   { id: 2, label: 'Chi tiết & tiện ích' },
   { id: 3, label: 'Giá & chi phí' },
   { id: 4, label: 'Chính sách & lịch xem' },
-  { id: 5, label: 'Vị trí & mô tả' },
+  { id: 5, label: 'Mô tả' },
   { id: 6, label: 'Kiểm tra & gửi' },
 ] as const;
 export const POLICY_STEP = 4;
@@ -34,23 +34,23 @@ export type ListingSectionId =
 /** Section order of the single page (edit screen and wizard step 6). */
 export const EDIT_SECTIONS: { id: ListingSectionId; label: string }[] = [
   { id: 'basic-info', label: 'Thông tin cơ bản' },
+  { id: 'location', label: 'Vị trí' },
   { id: 'details', label: 'Chi tiết' },
   { id: 'amenities', label: 'Tiện ích' },
   { id: 'policies', label: 'Chính sách' },
   { id: 'monthly-expenses', label: 'Chi phí hàng tháng' },
   { id: 'pricing', label: 'Giá & điều kiện' },
-  { id: 'location', label: 'Vị trí' },
   { id: 'viewing-schedule', label: 'Lịch xem nhà' },
   { id: 'description', label: 'Mô tả' },
 ];
 
 /** Sections of each wizard step, in display order. */
 export const STEP_SECTIONS: Record<number, ListingSectionId[]> = {
-  1: ['basic-info'],
+  1: ['basic-info', 'location'],
   2: ['details', 'amenities'],
   3: ['pricing', 'monthly-expenses'],
   4: ['policies', 'viewing-schedule'],
-  5: ['location', 'description'],
+  5: ['description'],
   6: EDIT_SECTIONS.map((section) => section.id),
 };
 
@@ -104,6 +104,11 @@ export function collectErrors(
       'availableDate',
       'Ngày có thể vào thuê / bàn giao không được ở trong quá khứ.'
     );
+  }
+
+  // Address on step 1: the price suggestion on step 3 needs the ward.
+  if (state.addressMode === 'saved' ? !context.savedAddressRefId : !state.selectedAddress?.refId) {
+    addError('field-street-line', 'streetLine', 'Vui lòng chọn địa chỉ từ kết quả Vietmap.');
   }
 
   step = 2;
@@ -217,9 +222,6 @@ export function collectErrors(
   }
 
   step = 5;
-  if (state.addressMode === 'saved' ? !context.savedAddressRefId : !state.selectedAddress?.refId) {
-    addError('field-street-line', 'streetLine', 'Vui lòng chọn địa chỉ từ kết quả Vietmap.');
-  }
   if (!skipDescription) {
     if (!basicInfo.description.trim()) {
       addError('field-description', 'description', 'Vui lòng nhập mô tả chi tiết bài đăng.');
