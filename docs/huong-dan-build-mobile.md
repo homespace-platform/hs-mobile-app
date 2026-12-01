@@ -63,21 +63,22 @@ Copy-Item .env .env.dev   # Sao lưu bản dev. Build xong muốn chạy local l
 ```
 
 ```dotenv
-EXPO_PUBLIC_GATEWAY_BASE_URL=https://api.homespace.id.vn
-EXPO_PUBLIC_KEYCLOAK_BASE_URL=https://auth.homespace.id.vn
+# 
+EXPO_PUBLIC_GATEWAY_BASE_URL=https://api.your-api.com
+EXPO_PUBLIC_KEYCLOAK_BASE_URL=https://auth.your-api.com
 EXPO_PUBLIC_KEYCLOAK_REALM=homespace-platform
 EXPO_PUBLIC_KEYCLOAK_CLIENT_ID=homespace-id
-EXPO_PUBLIC_WEB_BASE_URL=https://homespace.id.vn
-EXPO_PUBLIC_REALTIME_ORIGIN=https://mobile.homespace.id.vn
+EXPO_PUBLIC_WEB_BASE_URL=https://your-api.com
+EXPO_PUBLIC_REALTIME_ORIGIN=https://mobile.your-api.com
 EXPO_PUBLIC_ANDROID_API_HOST=
 
 # Giá trị này chỉ phục vụ ký APK trên máy, KHÔNG đặt tiền tố EXPO_PUBLIC_.
 # Đường dẫn và mật khẩu lấy từ bước 2 (tạo keystore); TEN_USER là user Windows của bạn.
 # keytool chỉ hỏi một mật khẩu thì điền cùng giá trị cho cả hai dòng mật khẩu.
-ANDROID_KEYSTORE_PATH=C:/Users/TEN_USER/.homespace-signing/homespace-beta.jks
+ANDROID_KEYSTORE_PATH=C:\Users\USERNAME\.homespace-signing\homespace-beta.jks
 ANDROID_KEY_ALIAS=homespace-beta
-ANDROID_KEYSTORE_PASSWORD='MAT_KHAU_KEYSTORE_O_BUOC_2'
-ANDROID_KEY_PASSWORD='MAT_KHAU_KEY_O_BUOC_2'
+ANDROID_KEYSTORE_PASSWORD=''
+ANDROID_KEY_PASSWORD='1240bd169df7fd88a93bae34fb089b202d535cdf3e410c23'
 ```
 
 `EXPO_PUBLIC_*` được nhúng vào JS lúc build và có thể đọc từ APK. Chỉ dùng chúng cho cấu hình public; không đặt OpenAI key, Gateway internal secret, mật khẩu backend hay private key vào các biến này. Đổi `.env` sau khi build thì phải build và phát APK mới. Script bên dưới nạp đúng `.env`, không lấy `.env.local` hoặc `.env.production` để ghi đè, và vẫn bật cơ chế nhúng public env của Expo.
