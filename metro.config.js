@@ -1,5 +1,8 @@
 // Include MetaMask's async modules in the first dev bundle so the tunnel cannot serve mismatched module IDs.
 process.env.EXPO_NO_METRO_LAZY ??= '1';
+// NativeWind and its Expo checks resolve files from the working directory; the release Gradle
+// build may start Metro from android/, so pin it to the project root.
+process.chdir(__dirname);
 
 const { getDefaultConfig } = require('expo/metro-config');
 const { withNativeWind } = require('nativewind/metro');
