@@ -21,7 +21,7 @@ import ManagementScreen from '@/screens/ManagementScreen';
 import ConversationDetailScreen from '@/screens/ConversationDetailScreen';
 import HomeScreen from '@/screens/HomeScreen';
 import ListingDetailScreen from '@/screens/ListingDetailScreen';
-import MessagesScreen from '@/screens/MessagesScreen';
+import MessagesScreen, { type AiChannelState } from '@/screens/MessagesScreen';
 import NewsScreen from '@/screens/NewsScreen';
 import NotificationsScreen from '@/screens/NotificationsScreen';
 import SearchScreen from '@/screens/SearchScreen';
@@ -29,6 +29,9 @@ import ProfileScreen from '@/screens/ProfileScreen';
 import ListingCollectionScreen from '@/screens/ListingCollectionScreen';
 import RentalNavigator from '@/screens/rental/RentalNavigator';
 import { rentalRouteForDestination, type RentalRoute } from '@/lib/rental-nav/routes';
+import { rentalRouteFromActionPath } from '@/lib/rental-nav/deep-link';
+import { notificationTarget } from '@/lib/notification';
+import { parseDeepLink } from '@/lib/appointment';
 import type { ManagementRole } from '@/lib/dashboard-navigation';
 import type { ManagementSection } from '@/services/managementApi';
 import InitialPasswordGate from '@/components/InitialPasswordGate';
@@ -48,15 +51,9 @@ setTimeout(hideSplash, SPLASH_MAX_MS);
 
 function SignedInApp() {
   const [screen, setScreen] = useState<
-    | MainTab
-    | 'detail'
-    | 'conversation-detail'
-    | HeaderShortcut
-    | 'browse'
+    MainTab | 'detail' | 'conversation-detail' | HeaderShortcut | 'browse'
   >('home');
-  const [returnScreen, setReturnScreen] = useState<
-    MainTab | HeaderShortcut | 'browse'
-  >('home');
+  const [returnScreen, setReturnScreen] = useState<MainTab | HeaderShortcut | 'browse'>('home');
   const [shortcutReturnTab, setShortcutReturnTab] = useState<MainTab>('home');
   const [ownListing, setOwnListing] = useState(false);
   const [managementRole, setManagementRole] = useState<ManagementRole>('tenant');
@@ -75,6 +72,8 @@ function SignedInApp() {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [pendingListing, setPendingListing] = useState<RelatedListing | null>(null);
   const [conversationDetail, setConversationDetail] = useState<ChatConversation | null>(null);
+  // Messages tab "Trợ lý AI" channel and its open conversation; null = person-to-person chat.
+  const [aiChat, setAiChat] = useState<AiChannelState>(null);
   // Settings section requested from anywhere (banner, 1010 dialog); ProfileScreen opens it and clears it.
   const [pendingSettings, setPendingSettings] = useState<ProfileGateSection | null>(null);
   useEffect(() => {
@@ -91,6 +90,7 @@ function SignedInApp() {
     setConversationId(null);
     setPendingListing(null);
     setFilters({}); // a plain tab press opens "Tìm nhà" without Home's initial filters
+    setAiChat((current) => current && { conversationId: null });
     setScreen(tab);
     if (tab === 'management') {
       setRentalStack([]);
@@ -104,8 +104,10 @@ function SignedInApp() {
   // Push taps (also from a killed app): chat opens the Messages tab, everything else the notification center.
   usePushEvents((route) =>
     leaveThen(() => {
-      if (route === 'messages') selectTab('messages');
-      else {
+      if (route === 'messages') {
+        selectTab('messages');
+        setAiChat(null);
+      } else {
         setShortcutReturnTab('home');
         setScreen('notifications');
       }
@@ -141,6 +143,15 @@ function SignedInApp() {
     );
     setScreen('management');
   };
+  // A web path from an AI card (contract, viewing schedule, listing) opens the matching app screen.
+  const openPath = (path: string) => {
+    const rentalRoute = rentalRouteFromActionPath(path, managementRole);
+    if (rentalRoute) return openRental(rentalRoute);
+    const target = notificationTarget(path);
+    if (target.kind === 'listing') openListing(target.id, target.own);
+    else if (target.kind === 'management')
+      openManagement(target.section, parseDeepLink(target.query ?? '')?.id);
+  };
   const browse = (nextFilters: Record<string, string | number>) => {
     setFilters(nextFilters);
     setScreen('search'); // Home entry points land on the "Tìm nhà" screen with these initial filters
@@ -150,10 +161,11 @@ function SignedInApp() {
     <TabHeaderNavigation.Provider
       value={{
         onSelectTab: (next) => leaveThen(() => selectTab(next)),
-        onOpenShortcut: (shortcut) => leaveThen(() => {
-          setShortcutReturnTab(tab);
-          setScreen(shortcut);
-        }),
+        onOpenShortcut: (shortcut) =>
+          leaveThen(() => {
+            setShortcutReturnTab(tab);
+            setScreen(shortcut);
+          }),
       }}>
       {content}
     </TabHeaderNavigation.Provider>
@@ -182,6 +194,7 @@ function SignedInApp() {
         onOpenMessages={(id, listing) => {
           setConversationId(id);
           setPendingListing(listing ?? null);
+          setAiChat(null);
           setScreen('messages');
         }}
       />
@@ -200,12 +213,15 @@ function SignedInApp() {
           setConversationId(fromConversationId);
           openListing(id);
         }}
+        ai={aiChat}
+        onAiChange={setAiChat}
+        onOpenPath={openPath}
         onOpenConversationDetails={(conversation) => {
           setConversationId(conversation.id);
           setConversationDetail(conversation);
           setScreen('conversation-detail');
         }}
-      />,
+      />
     );
   }
 
@@ -248,7 +264,7 @@ function SignedInApp() {
   if (screen === 'search') {
     return withTabHeader(
       'search',
-      <SearchScreen onSelectTab={selectTab} onOpenListing={openListing} initialFilters={filters} />,
+      <SearchScreen onSelectTab={selectTab} onOpenListing={openListing} initialFilters={filters} />
     );
   }
 
@@ -265,6 +281,7 @@ function SignedInApp() {
           onOpenMessages={(id) => {
             setConversationId(id);
             setPendingListing(null);
+            setAiChat(null);
             setScreen('messages');
           }}
           onExit={
@@ -287,7 +304,7 @@ function SignedInApp() {
           onOpenSection={openManagement}
           onOpenRental={openRental}
           onSelectTab={selectTab}
-        />,
+        />
       );
     }
     return (
@@ -314,7 +331,7 @@ function SignedInApp() {
         onSelectTab={selectTab}
         pendingSettings={pendingSettings}
         onSettingsOpened={() => setPendingSettings(null)}
-      />,
+      />
     );
   }
 
@@ -323,9 +340,14 @@ function SignedInApp() {
     <HomeScreen
       onSelectTab={selectTab}
       onOpenListing={openListing}
+      onAskAi={(question) => {
+        setConversationId(null);
+        setAiChat({ conversationId: null, question });
+        setScreen('messages');
+      }}
       onBrowse={browse}
       onOpenManagement={openManagement}
-    />,
+    />
   );
 }
 

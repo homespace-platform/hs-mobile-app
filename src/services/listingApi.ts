@@ -153,3 +153,12 @@ export async function getAccessibleListing(id: string) {
     await axiosClient.get<ApiResponse<ListingDetail>>(`/api/v1/listings/${encodeURIComponent(id)}`)
   ).data.result;
 }
+
+/** Web listingService.getById: the public detail, as an AI listing card reads it. */
+export async function getPublicListing(id: string) {
+  return (
+    await axiosClient.get<
+      ApiResponse<ListingDetail & { active?: boolean; expiresAt?: string | null }>
+    >(`/api/v1/public/listings/${encodeURIComponent(id)}`)
+  ).data.result;
+}

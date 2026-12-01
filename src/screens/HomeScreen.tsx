@@ -26,11 +26,14 @@ import provinces from '@/data/provinces.json';
 export default function HomeScreen({
   onSelectTab,
   onOpenListing,
+  onAskAi,
   onBrowse,
   onOpenManagement,
 }: {
   onSelectTab?: (tab: MainTab) => void;
   onOpenListing?: (id: string) => void;
+  /** "Tìm kiếm nhanh AI": the question is asked in the Messages tab, AI channel. */
+  onAskAi: (question: string) => void;
   onBrowse: (filters: Record<string, string | number>) => void;
   onOpenManagement: (section: ManagementSection) => void;
 }) {
@@ -170,7 +173,7 @@ export default function HomeScreen({
         contentContainerClassName="pb-6"
         showsVerticalScrollIndicator={false}>
         <View className="mx-5 mt-4">
-          <HomeAiPanel onOpenListing={onOpenListing} />
+          <HomeAiPanel onAsk={onAskAi} />
         </View>
 
         <FeaturedListings

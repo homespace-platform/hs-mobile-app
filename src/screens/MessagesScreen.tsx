@@ -25,6 +25,7 @@ import { useDialog } from '@/components/AppDialog';
 import ChatDocument from '@/components/chat/ChatDocument';
 import ChatImageViewer, { ChatImageThumbnail } from '@/components/chat/ChatImageViewer';
 import { useChatCalls } from '@/components/chat/ChatCallProvider';
+import AiAssistant from '@/components/chat/AiAssistant';
 import BottomTabBar, { type MainTab } from '@/components/BottomTabBar';
 import {
   deleteConversation,
@@ -116,7 +117,56 @@ type ComposerDraft = {
 
 const EMPTY_DRAFT: ComposerDraft = { text: '', attachments: [] };
 
-function ListingCard({ listing, mine, onOpen }: { listing: RelatedListing; mine: boolean; onOpen: () => void }) {
+/** The AI channel as the app keeps it across screens; null = the person-to-person chat. */
+export type AiChannelState = { conversationId: string | null; question?: string | null } | null;
+
+/** Web ChatSidebar's segmented switch: "Trò chuyện" (with its unread count) | "Trợ lý AI". */
+function ChannelSwitch({
+  ai,
+  unread,
+  onChange,
+}: {
+  ai: boolean;
+  unread: number;
+  onChange: (ai: boolean) => void;
+}) {
+  const option = (active: boolean, label: string, onPress: () => void, badge?: number) => (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      className={`min-h-10 flex-1 flex-row items-center justify-center gap-1.5 rounded-lg px-2 ${active ? 'bg-brand' : ''}`}>
+      <Text
+        className={`text-xs ${active ? 'font-bold text-on-brand' : 'font-semibold text-muted-foreground'}`}>
+        {label}
+      </Text>
+      {badge ? (
+        <Text
+          className={`rounded-full px-1.5 text-[10px] font-bold ${active ? 'bg-surface text-primary' : 'bg-danger-solid text-on-danger-solid'}`}>
+          {badge}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+  return (
+    <View
+      accessibilityRole="tablist"
+      className="mt-4 flex-row gap-1 rounded-xl border border-border bg-muted p-1">
+      {option(!ai, 'Trò chuyện', () => onChange(false), unread)}
+      {option(ai, 'Trợ lý AI', () => onChange(true))}
+    </View>
+  );
+}
+
+function ListingCard({
+  listing,
+  mine,
+  onOpen,
+}: {
+  listing: RelatedListing;
+  mine: boolean;
+  onOpen: () => void;
+}) {
   return (
     <View
       className={`mt-1 w-64 max-w-full flex-row items-center rounded-2xl border border-border bg-surface p-2 ${mine ? 'self-end' : 'self-start'}`}>
@@ -149,13 +199,21 @@ export default function MessagesScreen({
   onSelectTab,
   onOpenConversationDetails,
   onOpenListing,
+  ai = null,
+  onAiChange,
+  onOpenPath,
 }: {
+  ai?: AiChannelState;
+  onAiChange: (ai: AiChannelState) => void;
+  /** Opens the app screen of a web path (AI contract and appointment cards). */
+  onOpenPath: (path: string) => void;
   initialConversationId?: string | null;
   pendingListing?: RelatedListing | null;
   onPendingListingConsumed?: () => void;
   onSelectTab: (tab: MainTab) => void;
   onOpenConversationDetails: (conversation: ChatConversation) => void;
-  onOpenListing: (listingId: string, conversationId: string) => void;
+  /** `conversationId` is null for a listing opened from the AI channel. */
+  onOpenListing: (listingId: string, conversationId: string | null) => void;
 }) {
   const showDialog = useDialog();
   const { session, startCall } = useChatCalls();
@@ -165,10 +223,14 @@ export default function MessagesScreen({
   const participantIds = rawConversations.map((item) => item.participantId);
   const presence = useChatPresence(participantIds);
   const participantProfiles = useChatParticipantProfiles(participantIds, profileRefreshVersion);
-  const conversations = useMemo(() => rawConversations.map((item) => ({
-    ...item,
-    ...participantProfiles[item.participantId],
-  })), [rawConversations, participantProfiles]);
+  const conversations = useMemo(
+    () =>
+      rawConversations.map((item) => ({
+        ...item,
+        ...participantProfiles[item.participantId],
+      })),
+    [rawConversations, participantProfiles]
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [search, setSearch] = useState('');
@@ -343,8 +405,9 @@ export default function MessagesScreen({
           void load(true);
           return;
         }
-        setConversations((current) =>
-          applyChatMessage(current, message, { myId, openId: selectedId }).conversations
+        setConversations(
+          (current) =>
+            applyChatMessage(current, message, { myId, openId: selectedId }).conversations
         );
         if (result.appendToOpen)
           setMessages((current) =>
@@ -480,8 +543,7 @@ export default function MessagesScreen({
       }
       setConversations((current) =>
         current.map((conversation) =>
-          conversation.id === conversationId &&
-          isLatestChatMessage(conversation, confirmed)
+          conversation.id === conversationId && isLatestChatMessage(conversation, confirmed)
             ? {
                 ...conversation,
                 lastMessage: chatMessageCaption(confirmed) || confirmed.attachments?.[0]?.fileName,
@@ -606,6 +668,30 @@ export default function MessagesScreen({
       Keyboard.dismiss();
       setViewer({ images, index });
     }
+  }
+
+  const switcher = (
+    <ChannelSwitch
+      ai={ai !== null}
+      unread={conversations.filter((item) => item.unreadCount > 0).length}
+      onChange={(next) => onAiChange(next ? { conversationId: null } : null)}
+    />
+  );
+
+  if (ai) {
+    return (
+      <AiAssistant
+        profile={profile}
+        switcher={switcher}
+        onSelectTab={onSelectTab}
+        activeId={ai.conversationId}
+        onActiveChange={(conversationId) => onAiChange({ conversationId })}
+        question={ai.question}
+        onQuestionConsumed={() => onAiChange({ ...ai, question: null })}
+        onOpenListing={(id) => onOpenListing(id, null)}
+        onOpenPath={onOpenPath}
+      />
+    );
   }
 
   if (selected) {
@@ -931,7 +1017,8 @@ export default function MessagesScreen({
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
       <TabHeader title="Tin nhắn" profile={profile}>
-        <View className="mt-4 flex-row items-center rounded-2xl bg-muted px-4">
+        {switcher}
+        <View className="mt-3 flex-row items-center rounded-2xl bg-muted px-4">
           <Ionicons name="search-outline" size={19} className="text-subtle" />
           <TextInput
             value={search}
