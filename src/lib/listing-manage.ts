@@ -148,7 +148,7 @@ export const canDuplicateListing = (status: string, category: string) =>
   status !== 'VIOLATION' && EDITOR_CATEGORIES.includes(category);
 
 export const canEditListing = (status: string, category: string) =>
-  status !== 'RENTED_EXTERNALLY' && canDuplicateListing(status, category);
+  status !== 'RENTED_EXTERNALLY' && status !== 'RESERVED' && canDuplicateListing(status, category);
 
 const CATEGORY_LABELS: Record<string, string> = {
   APARTMENT: 'Căn hộ',

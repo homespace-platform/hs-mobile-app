@@ -67,6 +67,7 @@ test('owner actions follow the web transitions and the publication window', () =
 test('edit and duplicate enablement', () => {
   assert.equal(lib.canEditListing('RENTED', 'ROOM'), true);
   assert.equal(lib.canEditListing('RENTED_EXTERNALLY', 'ROOM'), false);
+  assert.equal(lib.canEditListing('RESERVED', 'ROOM'), false);
   assert.equal(lib.canDuplicateListing('RENTED_EXTERNALLY', 'ROOM'), true);
   assert.equal(lib.canEditListing('VIOLATION', 'HOUSE'), false);
   assert.equal(lib.canDuplicateListing('VIOLATION', 'HOUSE'), false);
