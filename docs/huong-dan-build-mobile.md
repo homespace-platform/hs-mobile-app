@@ -124,7 +124,8 @@ process.stdout.write(JSON.stringify(parseEnv(fs.readFileSync(".env", "utf8"))));
         }
         $env:NODE_ENV = 'production'
         $env:EXPO_NO_DOTENV = '1'
-        [Environment]::SetEnvironmentVariable('EXPO_NO_CLIENT_ENV_VARS', $null, 'Process')
+        # Remove-Item, không dùng SetEnvironmentVariable($null): PowerShell đổi $null thành "" và Expo báo lỗi boolean.
+        Remove-Item Env:EXPO_NO_CLIENT_ENV_VARS -ErrorAction SilentlyContinue
 
         foreach ($mobileRequired in @(
             'EXPO_PUBLIC_GATEWAY_BASE_URL', 'EXPO_PUBLIC_KEYCLOAK_BASE_URL',
@@ -212,7 +213,9 @@ process.stdout.write(JSON.stringify(parseEnv(fs.readFileSync(".env", "utf8"))));
     } finally {
         # Khôi phục môi trường terminal, gồm các password phục vụ ký APK.
         foreach ($mobileEnvName in $mobileSavedEnvironment.Keys) {
-            [Environment]::SetEnvironmentVariable($mobileEnvName, $mobileSavedEnvironment[$mobileEnvName], 'Process')
+            $mobileSavedValue = $mobileSavedEnvironment[$mobileEnvName]
+            if ($null -eq $mobileSavedValue) { Remove-Item "Env:$mobileEnvName" -ErrorAction SilentlyContinue }
+            else { Set-Item "Env:$mobileEnvName" $mobileSavedValue }
         }
         Pop-Location
     }
