@@ -10,7 +10,7 @@ const source = ts.transpileModule(
 ).outputText;
 const mod = { exports: {} };
 new Function('module', 'exports', source)(mod, mod.exports);
-const { hasInappropriateWords, findInappropriateFields, inappropriateMessage } = mod.exports;
+const { hasInappropriateWords, findInappropriateFields } = mod.exports;
 
 test('matches every banned word as a whole word, any case', () => {
   for (const word of [
@@ -58,10 +58,6 @@ test('returns each offending label once, in order', () => {
     { label: 'Mã căn', text: null },
   ]);
   assert.deepEqual(labels, ['Mô tả', 'Tài sản bàn giao']);
-  assert.equal(
-    inappropriateMessage(labels),
-    'Ngôn từ không phù hợp ở: Mô tả, Tài sản bàn giao. Vui lòng sửa trước khi gửi duyệt.'
-  );
   assert.deepEqual(findInappropriateFields([{ label: 'Tiêu đề', text: 'Có lồng' }]), []);
 });
 

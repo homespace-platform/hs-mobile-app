@@ -18,6 +18,17 @@ export function precheckBlock(result?: PrecheckResult | null): string[] | null {
 export const precheckMessage = (reasons: string[]) =>
   [...reasons.map((reason) => `• ${reason}`), 'Vui lòng sửa các điểm trên rồi gửi lại.'].join('\n');
 
+/**
+ * "Gửi duyệt" gate before the AI: validation errors stay inline under the fields; the language
+ * line goes to the PRECHECK_TITLE dialog. The AI runs only when both are clean.
+ */
+export function submitGate(validationOk: boolean, languageLabels: string[]) {
+  const reasons = languageLabels.length
+    ? [`Ngôn từ không phù hợp ở: ${languageLabels.join(', ')}.`]
+    : [];
+  return { reasons, runAi: validationOk && !reasons.length };
+}
+
 const POLICY_NOTES = {
   pets: 'petPolicy',
   smoking: 'smokingPolicy',

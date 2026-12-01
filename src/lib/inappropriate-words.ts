@@ -16,9 +16,6 @@ export function findInappropriateFields(
   return [...new Set(labels)];
 }
 
-export const inappropriateMessage = (labels: string[]) =>
-  `Ngôn từ không phù hợp ở: ${labels.join(', ')}. Vui lòng sửa trước khi gửi duyệt.`;
-
 /** Owner-written text checked before "Gửi duyệt" (order of the web message), with the wizard step and anchor of each field. */
 export function inappropriateFieldsOf(state: ListingFormState) {
   const { basicInfo, apartmentDetails: apt, roomDetails, furnishingAssets } = state;

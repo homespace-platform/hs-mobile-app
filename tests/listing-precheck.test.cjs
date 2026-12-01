@@ -10,7 +10,7 @@ const source = ts.transpileModule(
 ).outputText;
 const mod = { exports: {} };
 new Function('module', 'exports', source)(mod, mod.exports);
-const { precheckBlock, precheckMessage, buildPrecheckRequest } = mod.exports;
+const { precheckBlock, precheckMessage, buildPrecheckRequest, submitGate } = mod.exports;
 
 test('only MANUAL blocks; APPROVE, UNAVAILABLE and errors continue', () => {
   assert.deepEqual(precheckBlock({ verdict: 'MANUAL', reasons: ['Ảnh mờ'] }), ['Ảnh mờ']);
@@ -24,6 +24,22 @@ test('only MANUAL blocks; APPROVE, UNAVAILABLE and errors continue', () => {
   assert.equal(
     precheckMessage(['Ảnh mờ', 'Giá bất thường']),
     '• Ảnh mờ\n• Giá bất thường\nVui lòng sửa các điểm trên rồi gửi lại.'
+  );
+});
+
+test('submit gate: language goes to the dialog, AI only when everything is clean', () => {
+  const line = 'Ngôn từ không phù hợp ở: Tiêu đề, Mô tả.';
+  // Validation errors and language found together: dialog shows the language, no AI.
+  assert.deepEqual(submitGate(false, ['Tiêu đề', 'Mô tả']), { reasons: [line], runAi: false });
+  assert.deepEqual(submitGate(true, ['Tiêu đề', 'Mô tả']), { reasons: [line], runAi: false });
+  // Only validation errors: inline only, no dialog, no AI.
+  assert.deepEqual(submitGate(false, []), { reasons: [], runAi: false });
+  // Clean: proceed to the AI.
+  assert.deepEqual(submitGate(true, []), { reasons: [], runAi: true });
+  assert.equal(
+    precheckMessage([line]),
+    `• ${line}
+Vui lòng sửa các điểm trên rồi gửi lại.`
   );
 });
 

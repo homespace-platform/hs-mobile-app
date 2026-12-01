@@ -6,11 +6,7 @@ import { Keyboard, type ScrollView, type View } from 'react-native';
 import { useDialog } from '@/components/AppDialog';
 import { useAnchorController } from '@/components/rental/contract/anchors';
 import { useActionDialog } from '@/components/rental/shared/ActionDialog';
-import {
-  findInappropriateFields,
-  inappropriateFieldsOf,
-  inappropriateMessage,
-} from '@/lib/inappropriate-words';
+import { findInappropriateFields, inappropriateFieldsOf } from '@/lib/inappropriate-words';
 import { startKyc, subscribeKycFinished } from '@/lib/kyc/client';
 import {
   buildDescriptionRequest,
@@ -46,6 +42,7 @@ import {
   PRECHECK_TITLE,
   precheckBlock,
   precheckMessage,
+  submitGate,
 } from '@/lib/listing-precheck';
 import { buildCreateListingPayload } from '@/lib/listing-payload';
 import { toPriceRequest } from '@/lib/price-suggestion';
@@ -431,11 +428,18 @@ export function useListingEditor({
   async function submit(thenBuy?: QuotaPurchase) {
     const session = latest.current.data?.session;
     if (savingRef.current || !session) return;
-    if (warnInappropriate()) return;
     const check = validate('SUBMIT_FOR_REVIEW');
-    if (!check.ok) {
+    const fields = inappropriateFieldsOf(latest.current.state!);
+    const labels = findInappropriateFields(fields);
+    const gate = submitGate(check.ok, labels);
+    if (!gate.runAi) {
       setQuotaOpen(false);
-      return reveal(check);
+      // Validation errors stay inline and take the jump; otherwise open the earliest banned-word field.
+      if (!check.ok) reveal(check);
+      else revealInappropriate(fields, labels);
+      if (gate.reasons.length)
+        showDialog(PRECHECK_TITLE, precheckMessage(gate.reasons), [{ text: 'Đã hiểu' }], 'warning');
+      return;
     }
     setErrors({});
     setFlash(null);
@@ -488,20 +492,14 @@ export function useListingEditor({
     return false;
   }
 
-  /** Shows the warning and opens the first field with a banned word; true when one was found. */
-  function warnInappropriate() {
-    const fields = inappropriateFieldsOf(latest.current.state!);
-    const labels = findInappropriateFields(fields);
-    if (!labels.length) return false;
-    // Labels keep the shared web wording order; the jump goes to the earliest step.
+  /** Opens the earliest-step field with a banned word (labels keep the shared web wording order). */
+  function revealInappropriate(fields: ReturnType<typeof inappropriateFieldsOf>, labels: string[]) {
     const first = fields
       .filter((field) => labels.includes(field.label))
       .sort((a, b) => a.step - b.step)[0];
-    setQuotaOpen(false);
     if (!singlePage() && first.step !== latest.current.step) goToStep(first.step);
+    setErrors({});
     setFocus([first.anchor]);
-    showDialog('Thông báo', inappropriateMessage(labels), undefined, 'warning');
-    return true;
   }
 
   const submitRef = useRef(submit);
