@@ -34,32 +34,7 @@ if ($LASTEXITCODE -ne 0) { throw 'npm ci thất bại; xử lý dependency trư�
 
 Nếu SDK yêu cầu license, chạy `sdkmanager.bat --licenses` từ Android SDK Command-line Tools rồi đọc/chấp nhận các điều khoản trong terminal. Không cần cài EAS CLI.
 
-## 2. Chuẩn bị `.env`
-
-Sửa `.env` **ở gốc repo**, giữ các biến ứng dụng khác nếu đang sử dụng. URL phải truy cập được từ điện thoại của người thử beta.
-
-```dotenv
-EXPO_PUBLIC_GATEWAY_BASE_URL=https://api.homespace.id.vn
-EXPO_PUBLIC_KEYCLOAK_BASE_URL=https://auth.homespace.id.vn
-EXPO_PUBLIC_KEYCLOAK_REALM=homespace-platform
-EXPO_PUBLIC_KEYCLOAK_CLIENT_ID=homespace-id
-EXPO_PUBLIC_WEB_BASE_URL=https://homespace.id.vn
-EXPO_PUBLIC_REALTIME_ORIGIN=https://mobile.homespace.id.vn
-EXPO_PUBLIC_ANDROID_API_HOST=
-
-# Giá trị này chỉ phục vụ ký APK trên máy, KHÔNG đặt tiền tố EXPO_PUBLIC_.
-# Thay đường dẫn bằng kết quả tạo keystore ở mục 3.
-ANDROID_KEYSTORE_PATH=C:/Users/TEN_USER/.homespace-signing/homespace-beta.jks
-ANDROID_KEY_ALIAS=homespace-beta
-ANDROID_KEYSTORE_PASSWORD='DIEN_MAT_KHAU_KEYSTORE'
-ANDROID_KEY_PASSWORD='DIEN_MAT_KHAU_CUA_KEY'
-```
-
-`EXPO_PUBLIC_*` được nhúng vào JS lúc build và có thể đọc từ APK. Chỉ dùng chúng cho cấu hình public; không đặt OpenAI key, Gateway internal secret, mật khẩu backend hay private key vào các biến này. Đổi `.env` sau khi build thì phải build và phát APK mới. Script bên dưới nạp đúng `.env`, không lấy `.env.local` hoặc `.env.production` để ghi đè, và vẫn bật cơ chế nhúng public env của Expo.
-
-Với cấu hình hiện tại, Keycloak cần cho phép redirect `homespace://oauth2redirect`. `EXPO_PUBLIC_REALTIME_ORIGIN` cần nằm trong `NOTIFICATION_REALTIME_ORIGINS` của notification-service. `EXPO_PUBLIC_ANDROID_API_HOST` chỉ là tiện ích cho bản dev; APK release dùng URL server đã cấu hình.
-
-## 3. Tạo keystore beta riêng — chỉ làm một lần
+## 2. Tạo keystore — chỉ làm một lần
 
 Lưu keystore ngoài repo. Lệnh hỏi mật khẩu trong terminal, không ghi mật khẩu vào command history.
 
@@ -77,7 +52,37 @@ if ($LASTEXITCODE -ne 0) { throw 'Tạo keystore thất bại.' }
 Write-Host "Keystore: $mobileKeyFile"
 ```
 
-Điền đường dẫn, alias và hai mật khẩu tương ứng vào `.env`. Nếu đã chọn dùng cùng mật khẩu cho key và keystore thì điền cùng giá trị vào hai biến. Sao lưu keystore và mật khẩu; các bản beta sau phải ký bằng **cùng khóa** để cập nhật đè và giữ dữ liệu ứng dụng.
+Ghi lại đường dẫn in ra và mật khẩu vừa nhập; bước 3 điền chúng vào `.env`. Nếu đã chọn dùng cùng mật khẩu cho key và keystore thì điền cùng giá trị vào hai biến. Sao lưu keystore và mật khẩu; các bản beta sau phải ký bằng **cùng khóa** để cập nhật đè và giữ dữ liệu ứng dụng.
+
+## 3. Chuẩn bị `.env`
+
+File `.env` nằm **ở gốc repo** (`D:\Projects\homespace\hs-mobile-app\.env`, cạnh `package.json`). File đang có thường chứa địa chỉ dev; sao lưu trước rồi thay bằng giá trị prod bên dưới. URL phải truy cập được từ điện thoại của người dùng.
+
+```powershell
+Copy-Item .env .env.dev   # Sao lưu bản dev. Build xong muốn chạy local lại: Copy-Item .env.dev .env -Force
+```
+
+```dotenv
+EXPO_PUBLIC_GATEWAY_BASE_URL=https://api.homespace.id.vn
+EXPO_PUBLIC_KEYCLOAK_BASE_URL=https://auth.homespace.id.vn
+EXPO_PUBLIC_KEYCLOAK_REALM=homespace-platform
+EXPO_PUBLIC_KEYCLOAK_CLIENT_ID=homespace-id
+EXPO_PUBLIC_WEB_BASE_URL=https://homespace.id.vn
+EXPO_PUBLIC_REALTIME_ORIGIN=https://mobile.homespace.id.vn
+EXPO_PUBLIC_ANDROID_API_HOST=
+
+# Giá trị này chỉ phục vụ ký APK trên máy, KHÔNG đặt tiền tố EXPO_PUBLIC_.
+# Đường dẫn và mật khẩu lấy từ bước 2 (tạo keystore); TEN_USER là user Windows của bạn.
+# keytool chỉ hỏi một mật khẩu thì điền cùng giá trị cho cả hai dòng mật khẩu.
+ANDROID_KEYSTORE_PATH=C:/Users/TEN_USER/.homespace-signing/homespace-beta.jks
+ANDROID_KEY_ALIAS=homespace-beta
+ANDROID_KEYSTORE_PASSWORD='MAT_KHAU_KEYSTORE_O_BUOC_2'
+ANDROID_KEY_PASSWORD='MAT_KHAU_KEY_O_BUOC_2'
+```
+
+`EXPO_PUBLIC_*` được nhúng vào JS lúc build và có thể đọc từ APK. Chỉ dùng chúng cho cấu hình public; không đặt OpenAI key, Gateway internal secret, mật khẩu backend hay private key vào các biến này. Đổi `.env` sau khi build thì phải build và phát APK mới. Script bên dưới nạp đúng `.env`, không lấy `.env.local` hoặc `.env.production` để ghi đè, và vẫn bật cơ chế nhúng public env của Expo.
+
+Với cấu hình hiện tại, Keycloak cần cho phép redirect `homespace://oauth2redirect`. `EXPO_PUBLIC_REALTIME_ORIGIN` cần nằm trong `NOTIFICATION_REALTIME_ORIGINS` của notification-service. `EXPO_PUBLIC_ANDROID_API_HOST` chỉ là tiện ích cho bản dev; APK release dùng URL server đã cấu hình.
 
 ## 4. Script build beta
 
@@ -94,7 +99,7 @@ Copy **toàn bộ khối này** vào PowerShell rồi chạy. Script kiểm tra 
     try {
         foreach ($mobileInput in @('.env', 'google-services.json', 'node_modules\.bin\expo.cmd')) {
             if (-not (Test-Path -LiteralPath $mobileInput -PathType Leaf)) {
-                throw "Thiếu $mobileInput. Hoàn tất mục 1 và 2 trước."
+                throw "Thiếu $mobileInput. Hoàn tất mục 1–3 trước."
             }
         }
 
