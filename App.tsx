@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import * as SplashScreen from 'expo-splash-screen';
 
 import './global.css';
 import { ThemeProvider } from '@/theme/ThemeProvider';
@@ -37,6 +38,13 @@ import type { ProfileGateSection } from '@/lib/profile-gate';
 import { useOnboardingSync } from '@/lib/use-onboarding';
 import { usePushEvents } from '@/lib/push/use-push-events';
 import { useKycDeepLink } from '@/lib/kyc/use-kyc-deep-link';
+
+// Keep the branded launch screen up while the saved session is restored, instead of a bare spinner.
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+// Never trap the user behind the splash if startup stalls (slow network, backend down).
+const SPLASH_MAX_MS = 6000;
+const hideSplash = () => void SplashScreen.hideAsync().catch(() => undefined);
+setTimeout(hideSplash, SPLASH_MAX_MS);
 
 function SignedInApp() {
   const [screen, setScreen] = useState<
@@ -337,6 +345,9 @@ function SignedOutApp() {
 
 function AuthGate() {
   const { status } = useAuth();
+  useEffect(() => {
+    if (status !== 'loading') hideSplash();
+  }, [status]);
 
   return (
     <>

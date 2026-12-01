@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "hs-mobile-app",
+    "name": "HomeSpace",
     "slug": "hs-mobile-app",
     "version": "1.0.0",
     "scheme": "homespace",
@@ -22,8 +22,14 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/homespace-logo.png",
-          "backgroundColor": "#ffffff"
+          "image": "./assets/splash-logo.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff",
+          "dark": {
+            "image": "./assets/splash-logo-dark.png",
+            "backgroundColor": "#020617"
+          }
         }
       ],
       "expo-web-browser",
@@ -33,14 +39,14 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/homespace-logo.png",
+          "icon": "./assets/notification-icon.png",
           "color": "#2563EB",
           "defaultChannel": "homespace-notifications"
         }
       ]
     ],
     "orientation": "portrait",
-    "icon": "./assets/homespace-logo.png",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "assetBundlePatterns": ["**/*"],
     "ios": {
@@ -54,9 +60,10 @@
       "package": "com.homespace.mobile",
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/homespace-logo.png",
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
-      }
+      },
+      "versionCode": 1
     }
   }
 }
