@@ -257,9 +257,7 @@ export default function ListingDraftScreen({
           <BasicInfoSection
             {...shared}
             mode={session.mode}
-            branches={branches}
             saving={saving !== null}
-            onSelectBranch={editor.chooseBranch}
             onRequestCategory={(category) => void editor.requestCategory(category)}
           />
         );
@@ -281,7 +279,14 @@ export default function ListingDraftScreen({
       case 'pricing':
         return <PricingSection {...shared} priceAssist={editor.priceAssist} />;
       case 'location':
-        return <LocationSection {...shared} savedAddress={savedAddress} />;
+        return (
+          <LocationSection
+            {...shared}
+            savedAddress={savedAddress}
+            branches={branches}
+            onSelectBranch={editor.chooseBranch}
+          />
+        );
       case 'viewing-schedule':
         return <ViewingScheduleSection {...shared} />;
       case 'description':

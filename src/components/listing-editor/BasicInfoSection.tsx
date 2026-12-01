@@ -3,32 +3,24 @@ import { Pressable, Text, View } from 'react-native';
 import { Anchor } from '@/components/rental/contract/anchors';
 import DateField from '@/components/rental/shared/DateField';
 import {
-  BRANCH_NONE_LABEL,
-  branchLabel,
   canChangeCategory,
   getTodayDateString,
-  isSupportedBranch,
   PROPERTY_CATEGORIES,
   type ListingEditorMode,
   type PropertyCategoryKey,
 } from '@/lib/listing-form';
-import type { Branch } from '@/services/branchApi';
 
 import MediaField from './MediaField';
-import { FieldLabel, Section, SelectField, TextField, type SectionProps } from './ui';
+import { FieldLabel, Section, TextField, type SectionProps } from './ui';
 
 export default function BasicInfoSection({
   mode,
-  branches,
   saving,
-  onSelectBranch,
   onRequestCategory,
   ...props
 }: SectionProps & {
   mode: ListingEditorMode;
-  branches: Branch[];
   saving: boolean;
-  onSelectBranch: (branchId: string) => void;
   onRequestCategory: (category: PropertyCategoryKey) => void;
 }) {
   const { state, update, errors } = props;
@@ -41,20 +33,6 @@ export default function BasicInfoSection({
     <Section
       title="Thông tin cơ bản"
       description="Thông tin chung, hình ảnh và loại hình cho thuê.">
-      <SelectField
-        label="Chi nhánh / Tòa nhà"
-        hint="Chọn chi nhánh để tự động gán thông tin."
-        value={basicInfo.branchId ?? ''}
-        options={[
-          { value: '', label: BRANCH_NONE_LABEL },
-          ...branches
-            .filter(isSupportedBranch)
-            .map((branch) => ({ value: branch.id, label: branchLabel(branch) })),
-        ]}
-        // A branch that is no longer in the list stays selected until the user picks another.
-        placeholder="Chi nhánh đã chọn"
-        onChange={onSelectBranch}
-      />
       <Anchor id="title">
         <TextField
           label="Tiêu đề tin đăng *"

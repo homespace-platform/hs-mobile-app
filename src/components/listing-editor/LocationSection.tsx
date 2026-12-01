@@ -5,7 +5,14 @@ import { ActivityIndicator, Keyboard, Pressable, Text, View } from 'react-native
 
 import { Anchor } from '@/components/rental/contract/anchors';
 import { PolicyNotice } from '@/components/rental/shared/PolicyNotice';
-import { chooseAddress, type AddressMode, type ListingAddress } from '@/lib/listing-form';
+import {
+  BRANCH_NONE_LABEL,
+  branchLabel,
+  chooseAddress,
+  isSupportedBranch,
+  type AddressMode,
+  type ListingAddress,
+} from '@/lib/listing-form';
 import type { SavedAddress } from '@/lib/listing-editor';
 import {
   ADDRESS_DEBOUNCE_MS,
@@ -13,10 +20,10 @@ import {
   ADDRESS_MIN_QUERY,
   createLatest,
 } from '@/lib/listing-latest';
-import { searchBranchAddress, type AddressSuggestion } from '@/services/branchApi';
+import { searchBranchAddress, type AddressSuggestion, type Branch } from '@/services/branchApi';
 import { getLocationPlace } from '@/services/userApi';
 
-import { Chip, ErrorText, Section, TextField, type SectionProps } from './ui';
+import { Chip, ErrorText, Section, SelectField, TextField, type SectionProps } from './ui';
 
 const failure = (error: unknown) =>
   (isAxiosError<{ message?: string }>(error) && error.response?.data?.message) ||
@@ -159,12 +166,35 @@ export default function LocationSection({
   update,
   errors,
   savedAddress,
-}: SectionProps & { savedAddress: SavedAddress }) {
+  branches,
+  onSelectBranch,
+}: SectionProps & {
+  savedAddress: SavedAddress;
+  branches: Branch[];
+  onSelectBranch: (branchId: string) => void;
+}) {
   const branch = Boolean(state.basicInfo.branchId);
   const mode = (addressMode: AddressMode) => update((s) => ({ ...s, addressMode }));
 
   return (
-    <Section title="Vị trí" description="Chọn địa chỉ từ Vietmap.">
+    <Section
+      title="Vị trí"
+      description="Chọn chi nhánh có sẵn địa chỉ, hoặc chọn địa chỉ từ Vietmap.">
+      {/* A branch carries its own address, so it lives with the address picker. */}
+      <SelectField
+        label="Chi nhánh / Tòa nhà"
+        hint="Chọn chi nhánh để tự động gán địa chỉ và thông tin."
+        value={state.basicInfo.branchId ?? ''}
+        options={[
+          { value: '', label: BRANCH_NONE_LABEL },
+          ...branches
+            .filter(isSupportedBranch)
+            .map((branch) => ({ value: branch.id, label: branchLabel(branch) })),
+        ]}
+        // A branch that is no longer in the list stays selected until the user picks another.
+        placeholder="Chi nhánh đã chọn"
+        onChange={onSelectBranch}
+      />
       <Anchor id="streetLine" className="gap-3">
         {!branch ? (
           <View className="flex-row flex-wrap gap-2">
