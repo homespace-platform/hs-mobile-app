@@ -216,11 +216,6 @@ test('card labels: resend, open contract, AI review and earlier start', () => {
   );
   assert.equal(card('SENT', { status: 'REJECTED' }).openLabel, 'Mở hồ sơ');
 
-  const conflict = { pendingCount: 2 };
-  assert.ok(card('RECEIVED', {}, { conflict }).showAskAi);
-  assert.ok(!card('SENT', {}, { conflict }).showAskAi);
-  assert.ok(!card('RECEIVED', { status: 'ACCEPTED' }, { conflict }).showAskAi);
-
   const early = { status: 'ACCEPTED', initialPayment: paid };
   assert.ok(card('SENT', early).showStartChange);
   assert.ok(!card('RECEIVED', early).showStartChange);

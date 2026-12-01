@@ -17,7 +17,6 @@ import type { RentalNavigate } from '@/lib/rental-nav/routes';
 import { useNowMs } from '@/lib/rental-sync/hooks';
 import type { ContractResponse } from '@/types/rental/contract.type';
 import type {
-  RentalRequestConflict,
   RentalRequestResponse,
 } from '@/types/rental/rental-request.type';
 
@@ -35,7 +34,6 @@ export interface RequestCardActions {
   openDetail: (r: RentalRequestResponse) => void;
   openContract: (contractId: string) => void;
   openStartChange: (r: RentalRequestResponse) => void;
-  askAi: (conflict: RentalRequestConflict) => void;
   openListing: (listingId: string) => void;
 }
 
@@ -110,7 +108,6 @@ export default function RentalRequestCard({
   contract,
   agreement,
   holdLabel,
-  conflict,
   busy,
   creatingContract,
   canManage,
@@ -125,7 +122,6 @@ export default function RentalRequestCard({
   contract?: ContractResponse | null;
   agreement?: ContractResponse | null;
   holdLabel: string | null;
-  conflict?: RentalRequestConflict;
   busy: boolean;
   creatingContract: boolean;
   canManage: boolean;
@@ -136,7 +132,7 @@ export default function RentalRequestCard({
   onNavigate: RentalNavigate;
 }) {
   const nowMs = useNowMs();
-  const state = cardState({ mode, request: req, contract, conflict, nowMs });
+  const state = cardState({ mode, request: req, contract, nowMs });
   const { presentation: p, kind } = state;
   const openListing = () => actions.openListing(req.listingId);
 
@@ -317,15 +313,6 @@ export default function RentalRequestCard({
         ) : null}
         <View className="flex-row flex-wrap items-center gap-1">
           <LinkButton label="Xem bài đăng" onPress={openListing} />
-          {state.showAskAi && conflict ? (
-            <LinkButton
-              label={`Hỏi AI đánh giá (${conflict.pendingCount} yêu cầu)`}
-              icon="sparkles-outline"
-              tone="text-primary"
-              hint={`Phòng này có ${conflict.pendingCount} yêu cầu đang chờ duyệt`}
-              onPress={() => actions.askAi(conflict)}
-            />
-          ) : null}
           {state.showStartChange ? (
             <LinkButton
               label="Đề nghị bắt đầu thuê sớm"

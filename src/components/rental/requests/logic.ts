@@ -1,6 +1,5 @@
 // Pure decisions of the rental-request screens (no React / React Native): tests/rental-requests.test.cjs.
 // Line references are to hs-web-app components/rental-request/* unless another file is named.
-import { numberVi } from '@/lib/rental/format';
 import { isProfileIncomplete } from '@/lib/profile-gate';
 import { canOfferContractFallback } from '@/lib/rental/rental-contract-fallback';
 import { canCancelRentalRequest } from '@/lib/rental/rental-request-actions';
@@ -178,13 +177,11 @@ export function cardState({
   mode,
   request,
   contract,
-  conflict,
   nowMs,
 }: {
   mode: Mode;
   request: RentalRequestResponse;
   contract?: ContractResponse | null;
-  conflict?: RentalRequestConflict;
   nowMs: number;
 }) {
   const role = roleOf(mode);
@@ -214,7 +211,6 @@ export function cardState({
     payLabel: presentation.phase === 'rejected' ? 'Gửi lại chứng từ' : 'Thanh toán',
     showDetailSecondary: !(kind === 'open' && !opensContract),
     showCancel: canCancelRentalRequest(request, contract, undefined, role),
-    showAskAi: mode === 'RECEIVED' && request.status === 'PENDING' && !!conflict,
     showStartChange:
       mode === 'SENT' &&
       request.status === 'ACCEPTED' &&

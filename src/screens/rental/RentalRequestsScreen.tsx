@@ -243,8 +243,29 @@ export default function RentalRequestsScreen({
   const [paymentTarget, setPaymentTarget] = useState<RentalRequestResponse | null>(null);
   const [depositQuickTarget, setDepositQuickTarget] = useState<RentalRequestResponse | null>(null);
   const [startChangeTarget, setStartChangeTarget] = useState<RentalRequestResponse | null>(null);
-  // Landlord: a listing with 2+ competing pending requests shows "Hỏi AI đánh giá" (feature in development).
-  const [conflicts, setConflicts] = useState<Record<string, RentalRequestConflict>>({});
+  // Landlord: listings with 2+ competing pending requests are offered an AI review once per screen visit, not per poll.
+  const reviewPrompted = useRef(false);
+  const offerReview = useCallback(
+    (rows: RentalRequestConflict[]) => {
+      if (reviewPrompted.current || rows.length === 0) return;
+      reviewPrompted.current = true;
+      const lines = rows.map(
+        (row) => `• ${row.listingTitle}: ${row.pendingCount} yêu cầu đang chờ duyệt`
+      );
+      showDialog(
+        'Có nhiều người cùng xin thuê một phòng',
+        `${lines.join('\n')}\n\nBạn có muốn AI đánh giá giúp chọn người phù hợp?`,
+        [
+          { text: 'Để sau', style: 'cancel' },
+          {
+            text: 'Nhờ AI đánh giá',
+            onPress: () => showDialog('Thông báo', 'Tính năng đang phát triển.'),
+          },
+        ]
+      );
+    },
+    [showDialog]
+  );
 
   // Looking at a request (detail or a quick view) clears its "đang chờ" dot on the Quản lý tab.
   const viewedId =
@@ -282,15 +303,15 @@ export default function RentalRequestsScreen({
     rentalRequestService
       .getOwnerConflicts()
       .then((rows) => {
-        if (active) setConflicts(Object.fromEntries(rows.map((row) => [row.listingId, row])));
+        if (active) offerReview(rows);
       })
       .catch(() => {
-        if (active) setConflicts(localConflicts(requests));
+        if (active) offerReview(Object.values(localConflicts(requests)));
       });
     return () => {
       active = false;
     };
-  }, [mode, requests, userId]);
+  }, [mode, requests, userId, offerReview]);
 
   // The 30 s poll and rental-request notifications share one silent refresh.
   useRentalRequestSync(refreshRequests, {
@@ -308,7 +329,6 @@ export default function RentalRequestsScreen({
     openDetail: (r) => openDetail(r.id),
     openContract,
     openStartChange: setStartChangeTarget,
-    askAi: () => showDialog('Thông báo', 'Tính năng đang phát triển.'),
     openListing: onOpenListing,
   };
 
@@ -394,7 +414,6 @@ export default function RentalRequestsScreen({
                     contract={contractsByRequest[req.id]}
                     agreement={agreementsByRequest[req.id]}
                     holdLabel={holdLabel}
-                    conflict={conflicts[req.listingId]}
                     busy={decisions.processing}
                     creatingContract={creatingContractFor === req.id}
                     canManage={manageGate.allowed}
