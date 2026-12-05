@@ -82,7 +82,7 @@ const METER_LOOK: Record<OverviewMeter['status'] | 'NONE', BranchLook> = {
 const EXPIRY_LOOK: Record<OverviewExpiry['status'] | 'HAS_LEASE' | 'NO_LEASE', BranchLook> = {
   WITHIN_30: look('alarm-outline', 'danger'),
   WITHIN_60: look('calendar-outline', 'warning'),
-  LONG: NONE,
+  LONG: look('document-text-outline', 'neutral'),
   HAS_LEASE: look('document-text-outline', 'neutral'),
   NO_LEASE: NONE,
 };

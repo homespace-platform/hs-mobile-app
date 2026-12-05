@@ -89,12 +89,7 @@ export function cellLabel(room: OverviewRoom, layer: OverviewLayer) {
   const status = roomLayerStatus(room, layer);
   if (layer !== 'contracts') return statusLabel(layer, status);
   const [first] = sortExpiries(room.contracts ?? []);
-  // No lease row: an older server, so an occupied room is only known to be past 60 days.
-  return first
-    ? expiryText(first)
-    : status === 'LONG'
-      ? 'Còn hạn trên 60 ngày'
-      : statusLabel(layer, status);
+  return first ? expiryText(first) : statusLabel(layer, status);
 }
 
 /** "Hợp đồng: <expiry>" lines of the room sheet, most urgent first. */

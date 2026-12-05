@@ -310,14 +310,14 @@ test('legend counts cells on every floor; highlight and search narrow the matche
   ]);
 });
 
-test('contracts layer: empty list is over 60 days when occupied, otherwise no lease', () => {
+test('contracts layer: no listed lease means no lease, also in an occupied room', () => {
   const overview = load('src/lib/branch-overview.ts');
   const status = load('src/lib/branch-status.ts');
   const occupied = room('o', { status: 'OCCUPIED' });
   const vacant = room('v');
-  assert.equal(overview.roomLayerStatus(occupied, 'contracts'), 'LONG');
+  assert.equal(overview.roomLayerStatus(occupied, 'contracts'), 'NO_LEASE');
   assert.equal(overview.roomLayerStatus(vacant, 'contracts'), 'NO_LEASE');
-  assert.equal(view.cellLabel(occupied, 'contracts'), 'Còn hạn trên 60 ngày');
+  assert.equal(view.cellLabel(occupied, 'contracts'), 'Không có hợp đồng');
   assert.equal(overview.statusLabel('contracts', 'LONG'), 'Trên 60 ngày');
   assert.equal(view.cellLabel(vacant, 'contracts'), 'Không có hợp đồng');
   assert.equal(status.layerLook('contracts', 'LONG').tone, 'neutral');
@@ -327,7 +327,7 @@ test('contracts layer: empty list is over 60 days when occupied, otherwise no le
     HAS_LEASE: 'Có hợp đồng',
     NO_LEASE: 'Không có hợp đồng',
   });
-  assert.equal(overview.roomLegendKey(occupied, 'contracts'), 'HAS_LEASE');
+  assert.equal(overview.roomLegendKey(occupied, 'contracts'), 'NO_LEASE');
   assert.equal(overview.roomLegendKey(vacant, 'contracts'), 'NO_LEASE');
   assert.equal(overview.roomLegendKey(occupied, 'rooms'), 'OCCUPIED');
   const soon = room('s', {
@@ -339,10 +339,9 @@ test('contracts layer: empty list is over 60 days when occupied, otherwise no le
   const fl = [{ key: 'f', label: 'T', rows: [{ key: 'a', label: 'D', slots: [slot('1', '1'), slot('2', '2'), slot('3', '3')] }] }];
   const summary = view.mapSummary(fl, map, 'contracts', '', 'NO_LEASE');
   assert.deepEqual(view.legendItems('contracts', summary.counts, null), [
-    { status: 'HAS_LEASE', label: 'Có hợp đồng', count: 1 },
-    { status: 'NO_LEASE', label: 'Không có hợp đồng', count: 2 },
+    { status: 'NO_LEASE', label: 'Không có hợp đồng', count: 3 },
   ]);
-  assert.deepEqual([...summary.matched], ['2', '3']);
+  assert.deepEqual([...summary.matched], ['1', '2', '3']);
 });
 
 test('lease chip tone follows the most urgent lease in the group', () => {
