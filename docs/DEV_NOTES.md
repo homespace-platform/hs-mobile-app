@@ -55,7 +55,7 @@ tenant/landlord accounts before release.
 
 # Device testing
 
-For setup on Windows, Samsung Remote Test Lab, or an Android phone over an Expo tunnel, see the [step-by-step guide](docs/huong-dan-chay-mobile.md).
+For setup on Windows, see the [Samsung Remote Test Lab guide](huong-dan-chay-mobile-remote-test-lab.md) or the [physical Android phone + scrcpy guide](huong-dan-chay-mobile-scrcpy.md).
 
 `EXPO_PUBLIC_WEB_BASE_URL` (public web origin) is **required for KYC** and also enables the profile "Sao chép liên kết" button (`/u/{username}`; hidden without it). Without it, "Xác minh danh tính" shows a configuration error and opens nothing.
 
@@ -90,8 +90,10 @@ is already running, reconnect without restarting Metro:
 npm run android:connect
 ```
 
-Create `.env` from `.env.example` and replace `localhost` with the LAN IP of
-the machine running Keycloak and the gateway when testing on a physical device.
+Create `.env` from `.env.example`. On a physical device connected by USB, keep
+`localhost` URLs and reverse the Gateway and Keycloak ports as described in the
+scrcpy guide, or use deployed HTTPS endpoints. With LAN testing, use reachable
+LAN addresses and keep Keycloak issuer/redirect settings consistent.
 Leave `EXPO_PUBLIC_ANDROID_API_HOST` empty on a physical device.
 Use a Development Build for Keycloak OAuth redirects; Expo Go cannot use the
 custom `homespace://` scheme reliably.

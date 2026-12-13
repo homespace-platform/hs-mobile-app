@@ -28,7 +28,7 @@
 
 | | |
 |---|---|
-| **Cổng / điểm truy cập** | `Metro 8081 (dev)` |
+| **Cổng / điểm truy cập** | `Metro 4000 (dev); 4002 (Remote Test Lab/tunnel)` |
 | **Phụ thuộc** | API Gateway, Keycloak, Notification WebSocket, Firebase |
 | **Được dùng bởi** | End users (Android / iOS) |
 | **Triển khai** | EAS / local Android build |
@@ -62,16 +62,45 @@ flowchart LR
 
 ## Bắt đầu
 
-**Yêu cầu:** Node.js ≥ 22, Android Studio hoặc app Expo Go / dev-client trên thiết bị.
+**Yêu cầu:** Node.js ≥ 22, JDK 21, Android Studio/SDK 36 và điện thoại đã bật USB debugging. Dùng scrcpy để chiếu màn hình.
 
-**Chạy local**
+### Lần đầu clone: build và cài APK dev
 
-```bash
-cp .env.example .env
-npm install
-npm start                 # Expo Go
-npm run start:dev-client  # development build
+Chạy `npm ci`, đặt `.env` và `google-services.json` ở gốc repo, rồi cắm điện thoại và chấp nhận quyền USB debugging. Sau đó chạy:
+
+```powershell
+npm run run:android -- --device
 ```
+
+Chọn điện thoại thật. Khi build/cài xong, **Ctrl+C** Metro vừa mở rồi chạy `npm run start:dev-client -- --localhost` và bấm **a** để dùng kết nối USB.
+
+### Đã build: chạy lại hoặc đổi điện thoại
+
+1. Rút điện thoại cũ, cắm máy mới, bật **USB debugging** và chấp nhận cấp quyền. Nếu dùng lại máy cũ thì giữ kết nối USB.
+2. Dừng Metro cũ bằng **Ctrl+C**.
+3. Cài APK dev đã build vào máy mới — **chỉ lần đầu**:
+
+   ```powershell
+   cd D:\Projects\homespace\hs-mobile-app
+   & 'D:\AppData\Android\platform-tools\adb.exe' -d install -r .\android\app\build\outputs\apk\debug\app-debug.apk
+   ```
+
+   **Máy đã cài APK dev phù hợp thì bỏ bước 3.** Thay đường dẫn `adb.exe` nếu Android SDK nằm ở nơi khác.
+
+4. Chạy Metro tại thư mục `hs-mobile-app`:
+
+   ```powershell
+   npm run start:dev-client -- --localhost
+   ```
+
+5. Metro sẵn sàng thì bấm **a**.
+6. Mở terminal khác để chiếu màn hình:
+
+   ```powershell
+   scrcpy -d
+   ```
+
+Chỉ để một điện thoại USB kết nối; đóng phiên RDB/emulator cũ. Nếu lần đầu báo timeout, đợi bundle hoàn tất rồi bấm **a** lại. Dùng lại APK dev hiện có khi chỉ đổi điện thoại; build lại khi phần native thay đổi. Xem [hướng dẫn scrcpy](docs/huong-dan-chay-mobile-scrcpy.md).
 
 **Kiểm thử và build**
 
@@ -98,7 +127,8 @@ Biến `EXPO_PUBLIC_*` (xem `.env.example`): Keycloak, URL gateway, host emulato
 
 ## Tài liệu
 
-- [Hướng dẫn chạy](docs/huong-dan-chay-mobile.md)
+- [Chạy trên Samsung Remote Test Lab](docs/huong-dan-chay-mobile-remote-test-lab.md)
+- [Chạy trên điện thoại Android thật bằng scrcpy](docs/huong-dan-chay-mobile-scrcpy.md)
 - [Hướng dẫn build](docs/huong-dan-build-mobile.md)
 - [Ghi chú phát triển gốc và độ phủ API](docs/DEV_NOTES.md)
 

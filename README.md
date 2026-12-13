@@ -28,7 +28,7 @@ A cross-platform mobile client built with Expo and React Native. It mirrors the 
 
 | | |
 |---|---|
-| **Port / endpoint** | `Metro 8081 (dev)` |
+| **Port / endpoint** | `Metro 4000 (dev); 4002 (Remote Test Lab/tunnel)` |
 | **Depends on** | API Gateway, Keycloak, Notification WebSocket, Firebase |
 | **Used by** | End users (Android / iOS) |
 | **Deployment** | EAS / local Android build |
@@ -62,16 +62,45 @@ flowchart LR
 
 ## Getting started
 
-**Prerequisites:** Node.js ≥ 22, Android Studio or the Expo Go / dev-client app on a device.
+**Prerequisites:** Node.js ≥ 22, JDK 21, Android Studio/SDK 36 and a phone with USB debugging enabled. Use scrcpy to mirror the screen.
 
-**Run locally**
+### First clone: build and install the development APK
 
-```bash
-cp .env.example .env
-npm install
-npm start                 # Expo Go
-npm run start:dev-client  # development build
+Run `npm ci`, place `.env` and `google-services.json` in the repository root, connect the phone and authorize USB debugging. Then run:
+
+```powershell
+npm run run:android -- --device
 ```
+
+Select the physical phone. Once the build/install finishes, stop the automatically started Metro with **Ctrl+C**, run `npm run start:dev-client -- --localhost`, then press **a** to connect over USB.
+
+### Already built: run again or switch phones
+
+1. Unplug the old phone, connect the new phone, enable **USB debugging** and authorize the computer. Keep USB connected if reusing the same phone.
+2. Stop the old Metro with **Ctrl+C**.
+3. Install the existing development APK on the new phone — **only the first time**:
+
+   ```powershell
+   cd D:\Projects\homespace\hs-mobile-app
+   & 'D:\AppData\Android\platform-tools\adb.exe' -d install -r .\android\app\build\outputs\apk\debug\app-debug.apk
+   ```
+
+   **Skip step 3 if a compatible development APK is already installed.** Adjust the `adb.exe` path if your Android SDK is installed elsewhere.
+
+4. Start Metro from `hs-mobile-app`:
+
+   ```powershell
+   npm run start:dev-client -- --localhost
+   ```
+
+5. When Metro is ready, press **a**.
+6. Open another terminal to mirror the phone:
+
+   ```powershell
+   scrcpy -d
+   ```
+
+Keep only one USB phone connected and close old RDB/emulator sessions. If the first launch times out, wait for bundling to finish, then press **a** again. Reuse the existing development APK when switching phones; rebuild when native code/configuration changes. See the [scrcpy guide](docs/huong-dan-chay-mobile-scrcpy.md).
 
 **Test and build**
 
@@ -98,7 +127,8 @@ npm run test:api
 
 ## Documentation
 
-- [Run guide (Vietnamese)](docs/huong-dan-chay-mobile.md)
+- [Run on Samsung Remote Test Lab (Vietnamese)](docs/huong-dan-chay-mobile-remote-test-lab.md)
+- [Run on a physical Android phone with scrcpy (Vietnamese)](docs/huong-dan-chay-mobile-scrcpy.md)
 - [Build guide (Vietnamese)](docs/huong-dan-build-mobile.md)
 - [Original development notes and API coverage](docs/DEV_NOTES.md)
 
