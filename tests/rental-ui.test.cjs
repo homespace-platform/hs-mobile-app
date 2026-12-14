@@ -30,6 +30,40 @@ const ui = load(path.join(SRC, 'components/rental/shared/logic.ts'));
 // Objects made inside the VM have another prototype.
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
+test('rental safety sheet keeps both deposit outcomes and method-specific receipt checks', () => {
+  const file = path.join(SRC, 'components/rental/shared/TransactionSafetyNotice.tsx');
+  const { outputText } = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+    fileName: file,
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      jsx: ts.JsxEmit.ReactJSX,
+    },
+  });
+  const safety = {};
+  vm.runInNewContext(outputText, {
+    exports: safety,
+    require: (name) => {
+      if (name === 'react-native') return { Text: 'Text', View: 'View' };
+      if (name === './PolicyNotice') return { PolicyNotice: 'PolicyNotice' };
+      return require(name);
+    },
+  });
+  const text = (node) => {
+    if (typeof node === 'string') return node;
+    if (Array.isArray(node)) return node.map(text).join('');
+    return node?.props ? text(node.props.children) : '';
+  };
+  for (const kind of ['request', 'invoice', 'transfer', 'settlement', 'complaint']) {
+    const { summary, children } = safety.default({ kind }).props;
+    if (kind !== 'complaint') assert.match(text(summary), /HomeSpace không giữ tiền/);
+    assert.match(text(children), /7 ngày.*tiền cọc giữ nguyên.*Nếu chọn chấm dứt/s);
+    assert.match(text(children), /chủ nhà được giữ phần cọc còn lại.*hoàn phần cọc còn giữ trong 15 ngày/s);
+  }
+  assert.match(safety.receiptCheck('500.000 ₫', true), /kiểm đếm tiền mặt.*500.000 ₫/);
+  assert.match(safety.receiptCheck('500.000 ₫', false), /tài khoản.*500.000 ₫.*ảnh chuyển khoản/);
+});
+
 const webDialog = fs.readFileSync(
   path.resolve(__dirname, '../../hs-web-app/components/common/ActionDialog.tsx'),
   'utf8'

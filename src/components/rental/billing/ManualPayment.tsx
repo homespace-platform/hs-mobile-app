@@ -198,10 +198,10 @@ function RecordForm({
           ))}
         </View>
       ) : null}
-      <Text className="text-sm leading-5 text-muted-foreground">
+      <Text className="rounded-xl bg-primary-soft p-3 text-sm leading-5 text-foreground">
         {direct
-          ? 'Nếu đã nhận đủ, bạn có thể xác nhận ngay khi bên trả chưa báo thanh toán.'
-          : 'Giao trực tiếp cho bên nhận. Nếu quên chụp ảnh, bạn vẫn có thể báo để bên nhận xác nhận.'}
+          ? 'Hãy kiểm đếm tiền mặt hoặc kiểm tra tiền đã vào tài khoản của bạn. Đừng chỉ dựa vào ảnh giao dịch. Khi bạn xác nhận, bên trả không cần báo lại.'
+          : 'HomeSpace không giữ tiền. Hãy gặp đúng người nhận ở nơi an toàn và cùng kiểm đếm tiền. Giữ biên nhận hoặc chỉ chụp ảnh, quay video khi cả hai đồng ý. Nếu thiếu bằng chứng, bên nhận cần xác nhận thủ công.'}
       </Text>
       <Checkbox
         checked={earlier}

@@ -9,6 +9,7 @@ import { useViewer } from '@/components/rental/requests/useViewer';
 import ActionButton from '@/components/rental/shared/ActionButton';
 import EvidencePicker from '@/components/rental/shared/EvidencePicker';
 import ModalShell from '@/components/rental/shared/ModalShell';
+import TransactionSafetyNotice from '@/components/rental/shared/TransactionSafetyNotice';
 import { PolicyNotice } from '@/components/rental/shared/PolicyNotice';
 import { PERMISSIONS } from '@/lib/permissions';
 import { useNotificationChangeSync, useVisiblePoll } from '@/lib/rental-sync/hooks';
@@ -406,15 +407,19 @@ function Panel({
           closeDisabled={busy}
           onClose={close}>
           <View className="gap-4">
-            <PolicyNotice
-              tone="neutral"
-              title="Hướng dẫn khiếu nại & hỗ trợ"
-              summary="Gửi thông tin, đính kèm chứng cứ và chuyển HomeSpace khi cần.">
-              <Notice>
-                Gửi thông tin, đính kèm chứng cứ và chuyển HomeSpace khi cần. Thay đổi hợp đồng hoặc
-                xử lý tiền thực hiện ở chức năng tương ứng.
-              </Notice>
-            </PolicyNotice>
+            {creating ? (
+              <TransactionSafetyNotice kind="complaint" />
+            ) : (
+              <PolicyNotice
+                tone="neutral"
+                title="Hướng dẫn khiếu nại & hỗ trợ"
+                summary="Gửi thông tin, đính kèm chứng cứ và chuyển HomeSpace khi cần.">
+                <Notice>
+                  Gửi thông tin, đính kèm chứng cứ và chuyển HomeSpace khi cần. Thay đổi hợp đồng hoặc
+                  xử lý tiền thực hiện ở chức năng tương ứng.
+                </Notice>
+              </PolicyNotice>
+            )}
             {error ? (
               <Text
                 accessibilityRole="alert"

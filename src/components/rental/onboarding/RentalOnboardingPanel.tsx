@@ -1,4 +1,5 @@
 // Web: components/rental-request/RentalOnboardingPanel.tsx.
+import { receiptCheck } from '@/components/rental/shared/TransactionSafetyNotice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -194,7 +195,7 @@ function RentalOnboardingPanelBody({
       if (
         await confirm({
           title: 'Xác nhận đã nhận đủ tiền?',
-          description: `Chỉ xác nhận khi bạn đã thực nhận đủ ${money(p.totalAmount)} ${p.paymentMethod === 'CASH' ? 'tiền mặt' : 'vào tài khoản'}.`,
+          description: receiptCheck(money(p.totalAmount), p.paymentMethod === 'CASH'),
           confirmLabel: 'Đã nhận đủ tiền',
         })
       )
@@ -223,7 +224,7 @@ function RentalOnboardingPanelBody({
         label: 'Ghi chú giao nhận',
         minLength: 10,
         confirmLabel: 'Xác nhận đã nhận đủ',
-        description: `Chỉ xác nhận khi đã nhận đủ ${money(p.totalAmount)}. Phương thức này sẽ được ghi trên biên nhận.`,
+        description: `${receiptCheck(money(p.totalAmount), cash)} Phương thức này sẽ được ghi trên biên nhận.`,
       });
       if (note)
         void action(async () => {

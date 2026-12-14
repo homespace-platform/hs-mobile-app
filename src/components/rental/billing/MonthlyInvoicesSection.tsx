@@ -1,5 +1,6 @@
 // Web components/contract/detail/MonthlyInvoicesSection.tsx. The web <select>/side list of periods is a
 // horizontal strip of cards.
+import { receiptCheck } from '@/components/rental/shared/TransactionSafetyNotice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -321,7 +322,7 @@ function Section({
     if (lock.held) return;
     const ok = await confirm({
       title: 'Xác nhận đã nhận tiền?',
-      description: `Chỉ xác nhận khi bạn đã nhận đủ ${money(payment.totalAmount)}${payment.paymentMethod === 'CASH' ? ' bằng tiền mặt' : ' vào tài khoản'}.`,
+      description: receiptCheck(money(payment.totalAmount), payment.paymentMethod === 'CASH'),
       confirmLabel: 'Đã nhận đủ',
       tone: 'warning',
     });

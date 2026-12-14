@@ -2,6 +2,7 @@
 import { Image, Text, View } from 'react-native';
 
 import ActionButton from '@/components/rental/shared/ActionButton';
+import TransactionSafetyNotice from '@/components/rental/shared/TransactionSafetyNotice';
 import InfoRow from '@/components/rental/shared/InfoRow';
 import { money } from '@/lib/rental/MonthlyInvoicesSection';
 import type { PaymentRequest } from '@/types/rental/payment-request.type';
@@ -44,6 +45,7 @@ export default function InvoiceTransferBlock({
       <InfoRow label="Số tiền" value={money(payment.totalAmount)} strong />
       <PaymentMethodSummary payment={payment} />
       <ManualPayment payment={payment} busy={busy} onRecord={onRecord}>
+        {state.showReport ? <TransactionSafetyNotice kind="invoice" /> : null}
         <View>
           <InfoRow label="Ngân hàng" value={bank?.bankName || bank?.bankCode || ''} />
           <InfoRow label="Số tài khoản" value={bank?.accountNumber ?? ''} />

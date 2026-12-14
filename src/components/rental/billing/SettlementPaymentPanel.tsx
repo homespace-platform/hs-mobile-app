@@ -1,4 +1,6 @@
 // Web components/contract/detail/SettlementPaymentPanel.tsx (+ DepositAdjustmentPayments).
+import { receiptCheck } from '@/components/rental/shared/TransactionSafetyNotice';
+import TransactionSafetyNotice from '@/components/rental/shared/TransactionSafetyNotice';
 import { useEffect, useState } from 'react';
 import { Image, Text, View } from 'react-native';
 
@@ -110,7 +112,7 @@ export default function SettlementPaymentPanel({
     if (lock.held) return;
     const ok = await confirm({
       title: 'Xác nhận đã nhận tiền?',
-      description: `Chỉ xác nhận khi bạn đã nhận đủ ${dong(payment.totalAmount)}${payment.paymentMethod === 'CASH' ? ' bằng tiền mặt' : ' vào tài khoản'}.`,
+      description: receiptCheck(dong(payment.totalAmount), payment.paymentMethod === 'CASH'),
       confirmLabel: 'Đã nhận đủ',
       tone: 'warning',
     });
@@ -160,6 +162,7 @@ export default function SettlementPaymentPanel({
             </Text>
           ) : null}
           <ManualPayment payment={payment} busy={busy} onRecord={(task) => perform(task, true)}>
+            {state.canTransfer ? <TransactionSafetyNotice kind="settlement" /> : null}
             {bank ? (
               <Text selectable className="text-sm leading-6 text-foreground">
                 {bank?.bankName} · STK: <Text className="font-bold">{bank?.accountNumber}</Text> ·{' '}

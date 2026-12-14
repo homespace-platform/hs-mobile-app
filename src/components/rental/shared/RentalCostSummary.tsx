@@ -102,9 +102,8 @@ export default function RentalCostSummary({
         </View>
         <Text className={`mt-1 ${NOTE}`}>
           {plan.depositOnly && deposit === 0
-            ? 'Bạn được miễn cọc, không cần chuyển tiền giữ chỗ. '
-            : 'Chuyển trực tiếp cho chủ nhà. '}
-          HomeSpace không nhận hoặc giữ tiền.
+            ? 'Bạn được miễn cọc, không cần chuyển tiền giữ chỗ.'
+            : 'Thanh toán trực tiếp cho chủ nhà sau khi yêu cầu được duyệt.'}
         </Text>
       </View>
 

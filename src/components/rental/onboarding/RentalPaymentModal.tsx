@@ -16,6 +16,7 @@ import ActionButton from '@/components/rental/shared/ActionButton';
 import { Card } from '@/components/rental/shared/Card';
 import InfoRow from '@/components/rental/shared/InfoRow';
 import ModalShell from '@/components/rental/shared/ModalShell';
+import TransactionSafetyNotice from '@/components/rental/shared/TransactionSafetyNotice';
 import { PolicyNotice } from '@/components/rental/shared/PolicyNotice';
 import { LoadingBlock } from '@/components/rental/shared/StateBlocks';
 import { toneParts } from '@/components/rental/shared/logic';
@@ -266,21 +267,8 @@ function ScopedPaymentModal({
       ) : (
         <View className="gap-4">
           <PaymentMethodSummary payment={payment} />
-          {!cash && !manual && !payment.paymentBlocked ? (
-            <ToneBox tone="info">
-              <Text className="text-sm font-bold text-foreground">
-                Chuyển khoản trực tiếp đến tài khoản {presentation.recipient}
-              </Text>
-              <PolicyNotice
-                title="Chuyển khoản trực tiếp"
-                summary="HomeSpace không nhận, giữ hoặc xử lý tiền.">
-                <Text className="text-sm leading-6 text-secondary">
-                  HomeSpace không nhận, giữ hoặc xử lý tiền. Khoản tiền được chuyển trực tiếp đến
-                  tài khoản của {presentation.recipient}. Vui lòng kiểm tra đúng tên chủ tài khoản
-                  trước khi chuyển.
-                </Text>
-              </PolicyNotice>
-            </ToneBox>
+          {canReport && !manual && !showReportForm ? (
+            <TransactionSafetyNotice kind="transfer" />
           ) : null}
 
           {isConfirmed ? (
@@ -526,7 +514,7 @@ function PayeeAccount({
       <View className="flex-row items-center gap-2">
         <Icon name="business-outline" size={18} className="text-primary" />
         <Text accessibilityRole="header" className="flex-1 text-sm font-bold text-foreground">
-          Thông tin tài khoản nhận tiền
+          Thông tin tài khoản {recipient}
         </Text>
       </View>
       <ActionButton

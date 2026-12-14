@@ -1,4 +1,5 @@
 // Web: components/rental-request/RentalDepositQuickViewModal.tsx (landlord quick view and list strip).
+import { receiptCheck } from '@/components/rental/shared/TransactionSafetyNotice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -317,7 +318,7 @@ function QuickViewBody({
         !(await confirm({
           title: 'Xác nhận đã nhận đủ tiền?',
           confirmLabel: 'Đã nhận đủ tiền',
-          description: `Bạn đã thực nhận đủ ${formatVND(target.payment.totalAmount)} ${target.payment.paymentMethod === 'CASH' ? 'bằng tiền mặt' : 'qua chuyển khoản'}?`,
+          description: receiptCheck(formatVND(target.payment.totalAmount), target.payment.paymentMethod === 'CASH'),
         }))
       )
         return;

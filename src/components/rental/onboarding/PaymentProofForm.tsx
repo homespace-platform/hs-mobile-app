@@ -149,7 +149,7 @@ export default function PaymentProofForm({
 
       <View className="gap-2 border-t border-border pt-3">
         <Text className="text-xs italic leading-5 text-muted-foreground">
-          * Chủ nhà sẽ kiểm tra chứng từ và đối chiếu với tài khoản ngân hàng trước khi xác nhận.
+          Hãy lưu chứng từ. Bên nhận sẽ kiểm tra tiền vào tài khoản trước khi xác nhận.
         </Text>
         <ActionButton
           label={

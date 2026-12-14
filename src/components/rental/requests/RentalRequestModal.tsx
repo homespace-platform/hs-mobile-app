@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 import ActionButton from '@/components/rental/shared/ActionButton';
 import ModalShell from '@/components/rental/shared/ModalShell';
 import { PolicyNotice } from '@/components/rental/shared/PolicyNotice';
+import TransactionSafetyNotice from '@/components/rental/shared/TransactionSafetyNotice';
 import RentalCostSummary from '@/components/rental/shared/RentalCostSummary';
 import { formatVND } from '@/lib/rental/rental-request.helper';
 import type { RentalRequestResponse } from '@/types/rental/rental-request.type';
@@ -168,6 +169,7 @@ function RentalRequestSheet({
           occupantCount={form.occupantCount}
         />
         <NoteField form={form} />
+        <TransactionSafetyNotice kind="request" />
         <PolicyAgreement form={form} />
       </View>
     </ModalShell>
