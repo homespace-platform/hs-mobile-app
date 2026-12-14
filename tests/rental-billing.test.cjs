@@ -566,15 +566,17 @@ test('settlement payment: payer, actions and title match the web per type, direc
     direction: ['LANDLORD_TO_TENANT', 'TENANT_TO_LANDLORD'],
     status: PAYMENT_STATUSES,
     isLandlord: [true, false],
+    paymentBlocked: [true, false],
   })) {
-    const pay = payment({ type: row.type, direction: row.direction, status: row.status });
+    const pay = payment({ type: row.type, direction: row.direction, status: row.status, paymentBlocked: row.paymentBlocked });
     const expected = web({ payment: pay, isLandlord: row.isLandlord });
     const state = logic.settlementState(pay, row.isLandlord);
     assert.deepEqual(
       [state.payer, state.canTransfer, state.title],
       [expected.payer, expected.canTransfer, expected.title]
     );
-    assert.equal(state.canReceive, !expected.payer && row.status === 'TRANSFER_REPORTED');
+    assert.equal(state.canReceive, !row.paymentBlocked && !expected.payer && row.status === 'TRANSFER_REPORTED');
+    if (row.paymentBlocked) assert.equal(state.canTransfer, false);
     assert.equal(state.showReceipt, row.status === 'CONFIRMED');
   }
 });

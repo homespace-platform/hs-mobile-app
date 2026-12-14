@@ -240,8 +240,8 @@ test('refunds and settlements are acted on where the branch link lands', () => {
 test('the shared panel lets the landlord pay an overdue refund and confirm money received', () => {
   const logic = read('components/rental/billing/logic.ts');
   assert.match(logic, /TRANSFERABLE = \['AWAITING_TRANSFER', 'OVERDUE', 'REJECTED'\]/);
-  assert.match(logic, /canTransfer: payer && TRANSFERABLE\.includes\(payment\.status\)/);
-  assert.match(logic, /canReceive: !payer && payment\.status === 'TRANSFER_REPORTED'/);
+  assert.match(logic, /canTransfer: !payment\.paymentBlocked && payer && TRANSFERABLE\.includes\(payment\.status\)/);
+  assert.match(logic, /canReceive: !payment\.paymentBlocked && !payer && payment\.status === 'TRANSFER_REPORTED'/);
 });
 
 test('countdown uses the clock the server names, plus time since the answer', () => {
@@ -252,7 +252,7 @@ test('countdown uses the clock the server names, plus time since the answer', ()
   assert.match(workDeadline(work, clocks, 90_000_000), /^Đã qua mốc/);
   assert.match(
     workDeadline({ ...work, type: 'PAYMENT_CONFIRM' }, clocks, 0),
-    /^Tự xác nhận sớm nhất sau/
+    /^Còn 1 ngày 0 giờ để phản hồi$/
   );
 });
 

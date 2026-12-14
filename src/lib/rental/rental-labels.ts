@@ -202,8 +202,8 @@ const COPY: Record<
   },
   CONFIRM_REFUND: {
     TENANT: 'Xác nhận đã nhận tiền hoàn',
-    LANDLORD: 'Chờ người thuê xác nhận nhận tiền hoàn',
-    hint: 'Sau một khoảng thời gian không phản hồi, hệ thống sẽ tự xác nhận.',
+    LANDLORD: 'Chờ người thuê xác nhận khoản hoàn',
+    hint: 'Chỉ xác nhận khi đã nhận đủ tiền. Hệ thống chỉ tự xác nhận nếu khoản hoàn đủ điều kiện.',
   },
   NONE: {},
 };

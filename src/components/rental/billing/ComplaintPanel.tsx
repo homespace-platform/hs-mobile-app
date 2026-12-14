@@ -754,6 +754,9 @@ function CaseSummary({
   userId: string;
   onProof: OpenProof;
 }) {
+  const closingSummary = complaint.adminReviewCount
+    ? `Admin đã kết luận lần ${complaint.adminReviewCount} và đóng hồ sơ.`
+    : 'Hồ sơ đã đóng.';
   return (
     <View className="gap-3 rounded-2xl border border-border p-3">
       <View className="gap-1">
@@ -771,20 +774,16 @@ function CaseSummary({
       {complaint.outcome === 'LANDLORD_FAVORED' || complaint.outcome === 'TENANT_FAVORED' ? (
         <Body>
           Kết luận có lợi cho {complaint.outcome === 'LANDLORD_FAVORED' ? 'chủ nhà' : 'người thuê'}.
-          Xem lựa chọn xử lý trong mục Quản lý hợp đồng của hợp đồng thuê.
+          Bên thắng có 7 ngày từ khi có kết luận để lựa chọn trong mục Quản lý hợp đồng.
+          Nếu hết hạn mà chưa chọn, hợp đồng tiếp tục.
         </Body>
       ) : null}
       <Body muted>
         Admin đã kết luận {complaint.adminReviewCount ?? 0}/{complaint.adminReviewLimit ?? 2} lần.
       </Body>
       {complaint.finalClosed ? (
-        <PolicyNotice
-          tone="neutral"
-          title="Hồ sơ đã đóng"
-          summary="Admin đã kết luận lần 2 và đóng hồ sơ.">
-          <Notice>
-            Admin đã kết luận lần 2 và đóng hồ sơ. Bạn có thể xem lại toàn bộ lịch sử.
-          </Notice>
+        <PolicyNotice tone="neutral" title="Hồ sơ đã đóng" summary={closingSummary}>
+          <Notice>{closingSummary} Bạn có thể xem lại toàn bộ lịch sử.</Notice>
         </PolicyNotice>
       ) : (complaint.adminReviewCount ?? 0) === 1 && complaint.status === 'OPEN' ? (
         <PolicyNotice
@@ -796,6 +795,12 @@ function CaseSummary({
             xem xét lần 2. Kết luận lần 2 sẽ kết thúc hồ sơ.
           </Notice>
         </PolicyNotice>
+      ) : null}
+      {complaint.paymentId && (complaint.adminReviewCount ?? 0) > 0 ? (
+        <Body>
+          Sau khi hồ sơ đóng, bên nhận cần kiểm tra và tự xác nhận hoặc từ chối lần báo thanh toán
+          còn chờ lúc Admin kết luận.
+        </Body>
       ) : null}
       {complaint.respondBy ? (
         <Body muted>

@@ -161,7 +161,7 @@ test('payment cell and sheet keep the server order and count down only a pending
   assert.deepEqual(view.cellLines(cell, 'payments', times, 3_600_000), [
     '2 khoản',
     'Hạn 08:00 27/11/2026',
-    'Tự xác nhận sớm nhất sau 1 giờ 0 phút',
+    'Còn 1 giờ 0 phút để phản hồi',
   ]);
   const entries = view.layerEntries(cell, 'payments', times, 0);
   assert.deepEqual(

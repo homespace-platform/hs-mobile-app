@@ -221,7 +221,7 @@ export const formatInstant = (value: string) => {
 };
 
 /**
- * Time until the earliest automatic confirmation, measured from the server's own clock for this payment
+ * Time until the response deadline, measured from the server's own clock for this payment
  * plus the time passed since the response arrived. null = the server gave no deadline.
  */
 export function confirmationCountdown(
@@ -232,8 +232,8 @@ export function confirmationCountdown(
   const now = Date.parse(payment.clock === 'BILLING' ? overview.billingNow : overview.realNow);
   const left = Date.parse(payment.confirmationDueAt ?? '') - now - Math.max(0, elapsedMs);
   if (!Number.isFinite(left)) return null;
-  if (left <= 0) return 'Đã đến mốc tự xác nhận, chờ cập nhật';
-  return `Tự xác nhận sớm nhất sau ${durationText(left)}`;
+  if (left <= 0) return 'Đã đến hạn phản hồi, chờ cập nhật';
+  return `Còn ${durationText(left)} để phản hồi`;
 }
 
 function durationText(ms: number) {
