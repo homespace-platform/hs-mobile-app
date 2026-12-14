@@ -13,7 +13,11 @@ import { PolicyNotice } from '@/components/rental/shared/PolicyNotice';
 import { PERMISSIONS } from '@/lib/permissions';
 import { useNotificationChangeSync, useVisiblePoll } from '@/lib/rental-sync/hooks';
 import { getApiErrorMessage } from '@/lib/rental/apiError';
-import { vnDateTime } from '@/lib/rental/format';
+import { vnDateTime, currencyVnd, vnDate } from '@/lib/rental/format';
+import { paymentStatus } from '@/lib/rental/rental-labels';
+import { PaymentMethodSummary } from './ManualPayment';
+import payments from '@/services/rental/payment-request.service';
+import type { PaymentRequest, PaymentType } from '@/types/rental/payment-request.type';
 import { useFeatureGate } from '@/lib/use-feature-gate';
 import { withFileLease } from '@/services/rental/cache';
 import { complaintService } from '@/services/rental/complaint.service';
@@ -65,6 +69,16 @@ const actionHints: Record<string, string> = {
   REOPEN: 'Nêu thông tin mới hoặc lý do cần tiếp tục xử lý hồ sơ đã đóng.',
 };
 const date = (value?: string) => (value ? vnDateTime(value) : '—');
+const paymentTitles: Record<PaymentType, string> = {
+  INITIAL: 'Tiền thuê ban đầu',
+  RESERVATION_DEPOSIT: 'Cọc giữ chỗ',
+  MONTHLY_RENT: 'Hóa đơn thuê',
+  UTILITY: 'Điện nước',
+  OTHER_CHARGE: 'Khoản bổ sung',
+  INITIAL_PAYMENT_REFUND: 'Hoàn tiền ban đầu',
+  DEPOSIT_REFUND: 'Hoàn cọc',
+  DEPOSIT_ADJUSTMENT: 'Điều chỉnh cọc',
+};
 const PROOF_FAILED = 'Không mở được chứng cứ.';
 
 const Body = ({ children, muted }: { children: React.ReactNode; muted?: boolean }) => (
@@ -109,6 +123,10 @@ function Panel({
   const [busy, setBusy] = useState(false);
   useDiscardDroppedFiles(files);
   const [creating, setCreating] = useState(false);
+  const [paymentId, setPaymentId] = useState('');
+  const [paymentChoices, setPaymentChoices] = useState<PaymentRequest[]>();
+  const [paymentError, setPaymentError] = useState('');
+  const [retry, setRetry] = useState(0);
   const [chosenAction, setChosenAction] = useState('');
   const [draft, setDraft] = useState<ComplaintDraft | null>(null);
   const [modalOpen, setModalOpen] = useState(Boolean(initialComplaintId));
@@ -118,6 +136,32 @@ function Panel({
   const editing = useRef(false);
   // Separate from `editing`: the picker's callbacks hold the values of the render that opened it.
   const pickerOpen = useRef(false);
+  const needsPayment = creating && category === 'PAYMENT';
+  useEffect(() => {
+    if (!needsPayment) return;
+    let stopped = false;
+    setPaymentId('');
+    setPaymentChoices(undefined);
+    setPaymentError('');
+    void payments
+      .getMyPaymentRequests()
+      .then((list) => {
+        if (!stopped)
+          setPaymentChoices(
+            list.filter(
+              (p) =>
+                p.rentalRequestId === rentalRequestId &&
+                (p.payerId === userId || p.payeeId === userId)
+            )
+          );
+      })
+      .catch((cause) => {
+        if (!stopped) setPaymentError(getApiErrorMessage(cause, 'Không tải được khoản thanh toán'));
+      });
+    return () => {
+      stopped = true;
+    };
+  }, [needsPayment, userId, rentalRequestId, retry]);
 
   const [refresh] = useState(() => (automatic = false) => {
     const token = ++generation.current;
@@ -215,16 +259,18 @@ function Panel({
     );
   }
 
-  const sendDisabled = complaintSendDisabled({
-    busy,
-    picking,
-    reason,
-    creating,
-    canCreate: createGate.allowed,
-    activeAction,
-    fileCount: files.length,
-    stale,
-  });
+  const sendDisabled =
+    (needsPayment && !paymentChoices?.some((p) => p.id === paymentId)) ||
+    complaintSendDisabled({
+      busy,
+      picking,
+      reason,
+      creating,
+      canCreate: createGate.allowed,
+      activeAction,
+      fileCount: files.length,
+      stale,
+    });
 
   function send() {
     if (!creating && activeAction !== 'COMMENT' && files.length) {
@@ -244,6 +290,7 @@ function Panel({
         if (creating) {
           const opened = await complaintService.open(rentalRequestId, {
             category,
+            ...(needsPayment ? { paymentId } : {}),
             reason: note,
             evidenceIds: ids ?? [],
             urgent: urgent && ['SAFETY', 'HANDOVER'].includes(category),
@@ -453,6 +500,36 @@ function Panel({
                 </View>
               </View>
             ) : null}
+            {needsPayment ? (
+              <View accessibilityLabel="Chọn khoản thanh toán" className="gap-2">
+                <Body>Khoản cần khiếu nại (bắt buộc)</Body>
+                {paymentError ? (
+                  <>
+                    <Body>{paymentError}</Body>
+                    {retry > 0 ? <Body muted>Hãy chọn lại nhóm thanh toán để thử lại.</Body> : null}
+                    <ActionButton
+                      variant="secondary"
+                      label="Tải lại khoản thanh toán"
+                      onClick={() => setRetry((n) => n + 1)}
+                    />
+                  </>
+                ) : !paymentChoices ? (
+                  <Body muted>Đang tải khoản thanh toán…</Body>
+                ) : !paymentChoices.length ? (
+                  <Body muted>Hồ sơ chưa có khoản thanh toán</Body>
+                ) : (
+                  paymentChoices.map((p) => (
+                    <ChoiceButton
+                      key={p.id}
+                      disabled={busy}
+                      selected={p.id === paymentId}
+                      onPress={() => setPaymentId(p.id)}
+                      label={`${paymentTitles[p.type]} · ${p.payerId === userId ? 'Bạn trả' : 'Bạn nhận'} ${currencyVnd(p.totalAmount)}\n${vnDate(p.createdAt)} · ${paymentStatus(p.status).label} · ${p.transferReference || p.id.slice(-8)}`}
+                    />
+                  ))
+                )}
+              </View>
+            ) : null}
             {creating && category === 'DEPOSIT_SETTLEMENT' ? (
               <PolicyNotice
                 tone="warning"
@@ -618,6 +695,50 @@ function Panel({
   );
 }
 
+function RelatedPayment({ complaint, userId }: { complaint: ComplaintCase; userId: string }) {
+  const [row, setRow] = useState<PaymentRequest>();
+  const [loading, setLoading] = useState(false);
+  const toast = useToast();
+  const alive = useAlive();
+  async function load() {
+    if (!complaint.paymentId || loading) return;
+    setLoading(true);
+    try {
+      const result = await payments.getPaymentRequest(complaint.paymentId);
+      if (
+        result.id !== complaint.paymentId ||
+        result.rentalRequestId !== complaint.rentalRequestId ||
+        ![result.payerId, result.payeeId].includes(userId)
+      )
+        throw new Error('Khoản thanh toán không thuộc hồ sơ này.');
+      if (alive()) setRow(result);
+    } catch (e) {
+      if (alive()) toast.error(getApiErrorMessage(e, 'Không tải được khoản thanh toán'));
+    } finally {
+      if (alive()) setLoading(false);
+    }
+  }
+  if (!row)
+    return (
+      <ActionButton
+        variant="secondary"
+        disabled={loading}
+        label="Xem khoản thanh toán liên quan"
+        onClick={() => void load()}
+      />
+    );
+  return (
+    <View className="gap-1">
+      <Body>
+        {paymentTitles[row.type]} · {currencyVnd(row.totalAmount)} ·{' '}
+        {paymentStatus(row.status).label}
+      </Body>
+      <PaymentMethodSummary payment={row} />
+      <Body muted>Mã khoản thanh toán: {row.id}</Body>
+    </View>
+  );
+}
+
 /** CP:109-119. */
 function CaseSummary({
   complaint,
@@ -639,6 +760,15 @@ function CaseSummary({
         </Text>
       </View>
       <Body>{complaint.reason}</Body>
+      {complaint.paymentId ? (
+        <RelatedPayment key={complaint.paymentId} complaint={complaint} userId={userId} />
+      ) : null}
+      {complaint.outcome === 'LANDLORD_FAVORED' || complaint.outcome === 'TENANT_FAVORED' ? (
+        <Body>
+          Kết luận có lợi cho {complaint.outcome === 'LANDLORD_FAVORED' ? 'chủ nhà' : 'người thuê'}.
+          Xem lựa chọn xử lý trong mục Quản lý hợp đồng của hợp đồng thuê.
+        </Body>
+      ) : null}
       <Body muted>
         Admin đã kết luận {complaint.adminReviewCount ?? 0}/{complaint.adminReviewLimit ?? 2} lần.
       </Body>

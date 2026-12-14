@@ -42,6 +42,70 @@ function loader(root) {
   return (request) => load(`${path.join(root, request)}.ts`);
 }
 const logic = loader(SRC)('components/rental/billing/logic');
+test('cash reports require an explicit actor flag and an unchanged open payment', () => {
+  for (const direction of ['TENANT_TO_LANDLORD', 'LANDLORD_TO_TENANT']) {
+    const p = {
+      direction,
+      id: 'p1',
+      rentalRequestId: 'r1',
+      payeeId: 'a',
+      payerId: 'b',
+      totalAmount: 200,
+      status: 'AWAITING_TRANSFER',
+    };
+    assert.equal(logic.manualPaymentAction(p), null);
+    const payer = { ...p, canReportCash: true };
+    assert.equal(logic.manualPaymentAction(payer), 'report');
+    assert.equal(logic.manualPaymentAction({ ...p, canConfirmDirect: true }), 'confirm');
+    assert.equal(logic.manualPaymentAction({ ...payer, canConfirmDirect: true }), null);
+    assert.equal(logic.manualPaymentAction({ ...payer, status: 'CONFIRMED' }), null);
+    assert.equal(logic.manualPaymentAction({ ...payer, status: 'TRANSFER_REPORTED' }), null);
+    logic.assertManualPayment(payer, { ...payer });
+    for (const patch of [
+      { payerId: 'c' },
+      { payeeId: 'c' },
+      { totalAmount: 201 },
+      { canReportCash: false },
+      { paymentBlocked: true },
+      { status: 'REJECTED' },
+      { rentalRequestId: 'r2' },
+    ])
+      assert.throws(() => logic.assertManualPayment(payer, { ...payer, ...patch }));
+  }
+  const now = Date.parse('2026-01-01T17:00:00Z');
+  assert.equal(logic.paymentInstant('2026-01-02', '00:00', now), '2026-01-01T17:00:00.000Z');
+  assert.equal(logic.paymentInstant('2026-01-02', '00:01', now), null);
+  assert.equal(logic.paymentInstant('2025-02-29', '00:00', now), null);
+  assert.equal(logic.paymentInstant('2025-01-01', '24:65', now), null);
+});
+test('management actions require the selected revision, winner and applicable meter inputs', () => {
+  const { managementBody } = loader(SRC)('components/rental/contract/managementLogic');
+  const state = {
+    revision: 3,
+    actions: ['TERMINATE', 'APPROVE_RESUME', 'DECLINE_RESUME'],
+    complaintId: 'case1',
+    winner: 'TENANT',
+    needsWaterStart: true,
+    needsElectricityStart: true,
+  };
+  const run = (action, landlord = true, power = '0', water = '1,5') =>
+    managementBody(state, action, landlord, power, water);
+  assert.equal(run('TERMINATE'), null);
+  assert.deepEqual(plain(run('TERMINATE', false)), { revision: 3, complaintId: 'case1' });
+  assert.equal(run('HANDOVER'), null);
+  assert.equal(run('APPROVE_RESUME', true, '-1'), null);
+  assert.equal(run('APPROVE_RESUME', true, '1.1234'), null);
+  assert.equal(run('APPROVE_RESUME', true, '1234567890123'), null);
+  assert.equal(run('APPROVE_RESUME', true, '123456789012,123').electricityStart, 123456789012.123);
+  assert.equal(run('APPROVE_RESUME', true, '1', ''), null);
+  assert.deepEqual(plain(run('APPROVE_RESUME')), {
+    revision: 3,
+    electricityStart: 0,
+    waterStart: 1.5,
+  });
+  assert.deepEqual(plain(run('APPROVE_RESUME', false)), { revision: 3 });
+  assert.deepEqual(plain(run('DECLINE_RESUME')), { revision: 3 });
+});
 const mis = loader(SRC)('lib/rental/MonthlyInvoicesSection');
 const split = loader(WEB)('lib/split-sentences');
 
@@ -183,6 +247,22 @@ test('invoice status messages match the web table for every workflow state', () 
     assert.equal(mine.text, web, JSON.stringify(row));
     const sentences = split.splitSentences(web);
     assert.equal(mine.summary, sentences.length > 1 || web.length > 120 ? sentences[0] : null);
+  }
+});
+
+test('disputes freeze direct, transfer, receipt and rollover actions on the selected payment', async () => {
+  for (const status of ['AWAITING_TRANSFER', 'REJECTED', 'OVERDUE', 'TRANSFER_REPORTED']) {
+    const p = payment({ status, paymentBlocked: true, canReportCash: true });
+    const open = { ...p, paymentBlocked: false };
+    assert.equal(logic.manualPaymentAction(p), null);
+    assert.equal(logic.sameTransfer(open, p), false);
+    await assert.rejects(logic.assertSameReview(open, async () => p));
+    for (const owner of [true, false]) {
+      const card = logic.invoiceCardState(invoice({ status: 'UNPAID' }), p, { isLandlord: owner, isTenant: !owner });
+      assert.equal(card.showQr || card.showReport || card.showDecision || card.showResolutionPanels, false);
+      const settlement = logic.settlementState(p, owner);
+      assert.equal(settlement.canReceive || settlement.canTransfer, false);
+    }
   }
 });
 
@@ -478,7 +558,7 @@ test('unilateral termination: actions per notice status and role', () => {
 test('settlement payment: payer, actions and title match the web per type, direction, status, role', () => {
   const web = webFn(
     `${cut(SPP, 'const refund = payment.direction', 'async function perform')}
-     ${cut(SPP, 'const canTransfer = payer', 'async function receive')}
+     ${cut(SPP, 'const canTransfer =', 'async function receive')}
      return { payer, canTransfer, title };`
   );
   for (const row of product({
@@ -888,6 +968,8 @@ test('complaint scope, current record and actions match the web; uploads are cac
         rows,
         rentalRequestId: 'r',
         profile: { id: 'me' },
+        creating: false,
+        payments: [],
         selected,
         chosenAction,
         reason: '',

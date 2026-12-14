@@ -927,6 +927,8 @@ test('notification badges, dates and chat exclusion follow the web rules', () =>
   assert.equal(tag('ACCOUNT', 'KYC_VERIFIED'), 'Đã xác minh');
   assert.equal(tag('ACCOUNT', 'KYC_REJECTED'), 'Cần xác minh lại');
   assert.equal(tag('PAYMENT', 'INVOICE_OVERDUE'), 'Quá hạn');
+  assert.equal(tag('PAYMENT', 'PAYMENT_CASH_RECEIPT_NEEDED'), 'Cần xác nhận tiền mặt');
+  assert.equal(tag('PAYMENT', 'PAYMENT_TRANSFER_REPORTED'), 'Đã báo thanh toán');
   assert.equal(tag('CONTRACT', 'LEASE_CLOSED'), 'Đã đóng hồ sơ quyết toán cọc');
   assert.equal(tag('LISTING', 'LISTING_STATUS_CHANGED', { status: 'HIDDEN' }), 'Đã ẩn');
   assert.equal(tag('LISTING', 'UNKNOWN'), 'Tin đăng');
@@ -1046,7 +1048,7 @@ test('email toggle is offered only for SYSTEM, PAYMENT and CONTRACT, with notes 
   assert.deepEqual([...n.EMAIL_ENABLED_CATEGORIES], ['SYSTEM', 'PAYMENT', 'CONTRACT']);
   assert.deepEqual({ ...n.EMAIL_SETTINGS_NOTES }, {
     PAYMENT: 'Biên nhận thanh toán luôn được gửi qua email kèm file PDF.',
-    CONTRACT: 'Khi hợp đồng thuê ký xong, email kèm PDF hợp đồng thuê và hợp đồng cọc.',
+    CONTRACT: 'Ký xong hợp đồng cọc, bạn nhận PDF cọc. Khi ký xong hợp đồng thuê, bạn nhận PDF thuê kèm bản cọc nếu có.',
   });
   const screen = fs.readFileSync(path.join(__dirname, '../src/screens/NotificationSettingsScreen.tsx'), 'utf8');
   assert.match(screen, /EMAIL_ENABLED_CATEGORIES\.includes\(item\.category\)/);

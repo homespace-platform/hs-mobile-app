@@ -189,6 +189,7 @@ const TYPE_BY_EXTENSION: Record<string, string> = {
   heic: 'image/heic',
   heif: 'image/heif',
   pdf: 'application/pdf',
+  mp4: 'video/mp4',
   doc: 'application/msword',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 };

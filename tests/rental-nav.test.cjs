@@ -366,6 +366,13 @@ test('socket signals become the web sync events', () => {
   assert.deepEqual(event('PAYMENT', 'PAYMENT_DUE_SOON', { paymentId: 'p' }), [
     { type: 'payment-changed', paymentId: 'p' },
   ]);
+  assert.deepEqual(event('PAYMENT', 'PAYMENT_CASH_RECEIPT_NEEDED', { paymentId: 'p' }), [
+    { type: 'payment-changed', paymentId: 'p' },
+  ]);
+  for (const type of ['LEASE_INACTIVITY_WARNING', 'LEASE_MANAGEMENT_PAUSED', 'LEASE_MANAGEMENT_REQUEST',
+    'LEASE_MANAGEMENT_REMINDER', 'LEASE_MANAGEMENT_UPDATED', 'LEASE_DECISION_READY', 'LEASE_DECISION_CONTINUED']) {
+    assert.deepEqual(event('CONTRACT', type, { contractId: 'c' }), [{ type: 'agreement-changed', agreementId: 'c' }]);
+  }
   assert.deepEqual(event('PAYMENT', 'INVOICE_ISSUED', { contractId: 'c', invoiceId: 'i' }), [
     { type: 'invoice-changed', contractId: 'c', invoiceId: 'i' },
   ]);

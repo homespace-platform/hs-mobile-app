@@ -15,7 +15,7 @@ import { workflowActions } from '@/types/rental/rental-workflow.type';
 // --- OnboardingPaymentCard.tsx:31-43: who may pay / confirm / review one payment ---
 
 export function paymentCardState(
-  p: Pick<PaymentRequest, 'status' | 'type' | 'direction' | 'totalAmount' | 'dueAt'>,
+  p: Pick<PaymentRequest, 'status' | 'type' | 'direction' | 'totalAmount' | 'dueAt' | 'paymentBlocked'>,
   view: Pick<RentalOnboarding, 'serverNow' | 'cancellationRequestedAt'>,
   isOwner: boolean
 ) {
@@ -46,16 +46,16 @@ export function paymentCardState(
   return {
     overdue,
     statusKey: overdue ? 'OVERDUE' : p.status,
-    canPay,
-    canReceive,
-    canReview,
-    countdown,
+    canPay: !p.paymentBlocked && canPay,
+    canReceive: !p.paymentBlocked && canReceive,
+    canReview: !p.paymentBlocked && canReview,
+    countdown: p.paymentBlocked ? null : countdown,
   };
 }
 
 // --- RentalPaymentModal.tsx:128-133 and :255-258 ---
 
-export const PAYMENT_NOT_VISIBLE = 'Không tìm thấy khoản chuyển khoản hoặc bạn không có quyền xem.';
+export const PAYMENT_NOT_VISIBLE = 'Không tìm thấy khoản thanh toán hoặc bạn không có quyền xem.';
 
 /** A loaded payment is shown only if it is the asked one, of this request, and the viewer is a party. */
 export function assertViewerPayment(
@@ -80,6 +80,7 @@ export function transferReportState(
   const windowClosed = transferWindowClosed(payment, nowMs);
   const canReport = Boolean(
     payment &&
+    !payment.paymentBlocked &&
     userId === payment.payerId &&
     !windowClosed &&
     ['AWAITING_TRANSFER', 'REJECTED', 'OVERDUE'].includes(payment.status)

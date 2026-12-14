@@ -80,7 +80,7 @@ export function createSingleFlight(
 
 export const PROOF_MAX_BYTES = 15 * 1024 * 1024;
 export const TRANSFERABLE = ['AWAITING_TRANSFER', 'OVERDUE', 'REJECTED'];
-export const PAYMENT_CHANGED = 'Khoản chuyển khoản đã thay đổi; hãy tải lại.';
+export const PAYMENT_CHANGED = 'Khoản thanh toán đã thay đổi. Hãy tải lại.';
 export const AMOUNT_CHANGED =
   'Số tiền hóa đơn đã thay đổi. Vui lòng kiểm tra lại QR và số tiền trước khi báo chuyển khoản.';
 
@@ -88,7 +88,7 @@ type TransferDetails = Pick<
   PaymentRequest,
   'id' | 'totalAmount' | 'payeeId' | 'payeeBankAccountSnapshot' | 'transferReference'
 >;
-type TransferSnapshot = TransferDetails & Pick<PaymentRequest, 'payerId' | 'direction' | 'status'>;
+type TransferSnapshot = TransferDetails & Pick<PaymentRequest, 'payerId' | 'direction' | 'status' | 'paymentBlocked'>;
 
 /** What the payer was told to transfer: payment, amount, payee and transfer content. */
 export const transferStamp = (p: TransferDetails) => {
@@ -116,6 +116,7 @@ export const proofFor = (proof: BoundProof | undefined, payment: TransferDetails
 
 /** SPP:39-41 plus payee account and transfer content: what is reported is still what is on screen. */
 export const sameTransfer = (shown: TransferSnapshot, current: TransferSnapshot) =>
+  !shown.paymentBlocked && !current.paymentBlocked &&
   transferStamp(current) === transferStamp(shown) &&
   current.payerId === shown.payerId &&
   current.direction === shown.direction &&
@@ -123,25 +124,63 @@ export const sameTransfer = (shown: TransferSnapshot, current: TransferSnapshot)
 
 /** What the payee looked at: one particular report of one particular payment. */
 export const reviewStamp = (
-  p: Pick<PaymentRequest, 'id' | 'status' | 'totalAmount' | 'payerReportedAt' | 'evidences'>
+  p: Pick<
+    PaymentRequest,
+    'id' | 'status' | 'totalAmount' | 'payerReportedAt' | 'evidences' | 'paymentMethod' | 'handedAt'
+  >
 ) =>
   [
     p.id,
     p.status,
     p.totalAmount,
     p.payerReportedAt ?? '',
+    p.paymentMethod ?? '',
+    p.handedAt ?? '',
     ...(p.evidences ?? []).map((e) => e.id).sort(),
   ].join('|');
 
-/**
- * Stricter than web (RB-03 class): confirm-receipt / reject-receipt only take the payment id, so the
- * payment is read again and the decision is dropped when it is no longer the report that was reviewed.
- */
+/** No opt-in by role alone. Older servers and ambiguous roles keep the existing transfer flow. */
+export function manualPaymentAction(payment: PaymentRequest) {
+  if (payment.paymentBlocked || !(payment.totalAmount > 0) || !TRANSFERABLE.includes(payment.status)) return null;
+  const direct = payment.canConfirmDirect === true;
+  if (direct === (payment.canReportCash === true)) return null;
+  return direct ? 'confirm' : 'report';
+}
+
+export function assertManualPayment(shown: PaymentRequest, current: PaymentRequest) {
+  const action = manualPaymentAction(shown);
+  if (
+    !action ||
+    manualPaymentAction(current) !== action ||
+    current.payeeId !== shown.payeeId ||
+    current.payerId !== shown.payerId ||
+    current.direction !== shown.direction ||
+    reviewStamp(current) !== reviewStamp(shown) ||
+    current.rentalRequestId !== shown.rentalRequestId ||
+    current.rejectedAt !== shown.rejectedAt
+  )
+    throw new Error(PAYMENT_CHANGED);
+}
+
+export function paymentInstant(day: string, clock: string, now = Date.now()) {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(clock) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const ms = Date.parse(`${day}T${clock}:00+07:00`);
+  if (
+    !Number.isFinite(ms) ||
+    ms > now ||
+    new Date(ms + 7 * 3600000).toISOString().slice(0, 10) !== day
+  )
+    return null;
+  return new Date(ms).toISOString();
+}
+
+/** Recheck before submission. Core compares the original report timestamp under the payment lock. */
 export async function assertSameReview(
   reviewed: PaymentRequest,
   read: (id: string) => Promise<PaymentRequest>
 ) {
-  if (reviewStamp(await read(reviewed.id)) !== reviewStamp(reviewed))
+  const current = await read(reviewed.id);
+  if (reviewed.paymentBlocked || current.paymentBlocked || reviewStamp(current) !== reviewStamp(reviewed))
     throw new Error(PAYMENT_CHANGED);
 }
 
@@ -214,7 +253,8 @@ export async function invoiceReportBlock(
 export async function sendSettlementProof(shown: PaymentRequest, deps: ProofDeps) {
   const current = await deps.read(shown.id);
   if (!deps.isAlive()) return;
-  if (!sameTransfer(shown, current)) throw new Error(PAYMENT_CHANGED);
+  if (!sameTransfer(shown, current))
+    throw new Error('Khoản chuyển khoản đã thay đổi; hãy tải lại.');
   await sendTransferProof(shown, deps);
 }
 
@@ -284,8 +324,7 @@ export function invoiceMessage(invoice: MonthlyInvoice, paymentStatus?: string) 
       ? 'Đã dời hạn thanh toán theo quyết định cũ miễn tăng phí cho hóa đơn này.'
       : 'Đã dời hạn thanh toán. Trong hạn mới không tăng phí; nếu vẫn trả trễ, phí tiếp tục theo hợp đồng và giới hạn của hóa đơn.',
     UNPAID: 'Hóa đơn đã phát hành, đang chờ người thuê thanh toán.',
-    PAYMENT_REMINDER:
-      'Sắp đến hạn thanh toán. Người thuê vui lòng kiểm tra số tiền và chuyển khoản.',
+    PAYMENT_REMINDER: 'Sắp đến hạn thanh toán. Người thuê vui lòng kiểm tra số tiền và thanh toán.',
     OVERDUE: invoice.lateFeeExempt
       ? 'Đã trễ hạn. Quyết định dời hạn cũ miễn tăng phí vẫn được giữ; nghĩa vụ thanh toán còn tồn tại.'
       : 'Hóa đơn quá hạn, kể cả sau khi dời hạn. Phí theo hợp đồng tiếp tục cộng trong giới hạn của hóa đơn và cập nhật trên QR.',
@@ -299,7 +338,7 @@ export function invoiceMessage(invoice: MonthlyInvoice, paymentStatus?: string) 
             : 'Đã quá hạn 5 ngày: chủ nhà cần ghi nhận phương án xử lý bên dưới.',
     UNDER_REVIEW:
       paymentStatus === 'TRANSFER_REPORTED'
-        ? 'Đã báo chuyển và gửi chứng từ, đang chờ chủ nhà xác nhận nhận tiền. Phí phạt tạm dừng tăng trong lúc chờ xử lý.'
+        ? 'Đã báo thanh toán, đang chờ chủ nhà xác nhận nhận tiền. Phí phạt tạm dừng tăng trong lúc chờ xử lý.'
         : 'Khoản thanh toán đang chờ xác nhận; phí phạt tạm dừng tăng trong lúc chờ xử lý.',
     PAID: 'Đã xác nhận thanh toán.',
     DEFERRED: `${invoice.overdueActions.some((a) => a.type === 'AUTOMATIC_ROLLOVER') ? 'Hệ thống đã tự chốt công nợ sau 10 ngày quá hạn' : 'Chủ nhà đã cho phép cộng dồn khoản nợ này'} để cộng vào hóa đơn kỳ kế tiếp. Phí phạt đã dừng tăng; bạn vẫn có thể thanh toán hóa đơn này trước khi chuyển nợ.`,
@@ -336,14 +375,15 @@ export function invoiceCardState(
   const issued = invoice.status !== 'DRAFT';
   const showTransfer =
     issued && !!payment && !['PAID', 'ROLLED_OVER', 'CANCELLED'].includes(invoice.status);
-  const payerTurn = showTransfer && isTenant && TRANSFERABLE.includes(payment!.status);
+  const payerTurn = showTransfer && !payment!.paymentBlocked && isTenant && TRANSFERABLE.includes(payment!.status);
   return {
     firstRent,
-    countdown: !['DRAFT', 'PAID', 'ROLLED_OVER', 'CANCELLED'].includes(invoice.status)
+    countdown: !payment?.paymentBlocked && !['DRAFT', 'PAID', 'ROLLED_OVER', 'CANCELLED'].includes(invoice.status)
       ? dueCountdown(invoice.dueAt, invoice.serverNow)
       : null,
     showTotal: issued,
     showLateRule:
+      !payment?.paymentBlocked &&
       !firstRent &&
       ['UNPAID', 'PAYMENT_REMINDER', 'OVERDUE', 'OVERDUE_ACTION_REQUIRED'].includes(
         invoice.workflowState
@@ -351,7 +391,7 @@ export function invoiceCardState(
     showDraftForm: invoice.status === 'DRAFT' && isLandlord,
     showLines: issued,
     showLateFee: issued && invoice.lateFeeAmount > 0 && invoice.status !== 'ROLLED_OVER',
-    showResolutionPanels: issued && !firstRent,
+    showResolutionPanels: issued && !firstRent && !payment?.paymentBlocked,
     showOriginalAmount:
       issued && firstRent && !!payment && payment.totalAmount !== invoice.totalAmount,
     showOriginalProof: issued && firstRent && !!payment && invoice.status === 'PAID',
@@ -361,7 +401,7 @@ export function invoiceCardState(
       payerTurn &&
       // First-month rent stops taking proofs at its due time (server clock).
       (!firstRent || !payment!.dueAt || new Date(invoice.serverNow) < new Date(payment!.dueAt)),
-    showDecision: showTransfer && isLandlord && payment!.status === 'TRANSFER_REPORTED',
+    showDecision: showTransfer && !payment!.paymentBlocked && isLandlord && payment!.status === 'TRANSFER_REPORTED',
     showReceipt: payment?.status === 'CONFIRMED' && payment.totalAmount > 0,
   };
 }
@@ -527,8 +567,8 @@ export function settlementState(payment: PaymentRequest, isLandlord: boolean) {
   return {
     title,
     payer,
-    canTransfer: payer && TRANSFERABLE.includes(payment.status),
-    canReceive: !payer && payment.status === 'TRANSFER_REPORTED',
+    canTransfer: !payment.paymentBlocked && payer && TRANSFERABLE.includes(payment.status),
+    canReceive: !payment.paymentBlocked && !payer && payment.status === 'TRANSFER_REPORTED',
     detailsOpen: payment.status !== 'CONFIRMED',
     showReceipt: payment.status === 'CONFIRMED' && payment.totalAmount > 0,
   };
@@ -557,7 +597,7 @@ export const billStatusText = (bill: Pick<Bill, 'status' | 'paymentStatus'>) =>
     : bill.status === 'ROLLED_OVER'
       ? 'Đã chuyển nợ'
       : bill.paymentStatus === 'TRANSFER_REPORTED'
-        ? 'Đã thanh toán · Chờ chủ nhà xác nhận'
+        ? 'Đã báo thanh toán · Chờ chủ nhà xác nhận'
         : bill.status === 'DRAFT'
           ? 'Chờ chốt chỉ số/phát hành'
           : 'Cần thanh toán';

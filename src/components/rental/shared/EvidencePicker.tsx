@@ -136,7 +136,7 @@ export default function EvidencePicker({
   async function assetsFrom(source: Source): Promise<Picked[]> {
     if (source === 'document') {
       const result = await DocumentPicker.getDocumentAsync({
-        type: [...types],
+        type: types.includes('video/mp4') ? [...types, 'application/octet-stream'] : [...types],
         multiple,
         copyToCacheDirectory: true,
       });

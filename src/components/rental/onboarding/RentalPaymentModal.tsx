@@ -6,6 +6,11 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 
 import { useDiscardDroppedFiles } from '@/components/rental/shared/useDiscardDroppedFiles';
+import ManualPayment, {
+  PaymentMethodSummary,
+  type RecordPayment,
+} from '@/components/rental/billing/ManualPayment';
+import { useActionLock } from '@/components/rental/billing/common';
 import Icon from '@/components/Icon';
 import ActionButton from '@/components/rental/shared/ActionButton';
 import { Card } from '@/components/rental/shared/Card';
@@ -49,7 +54,7 @@ export default function RentalPaymentModal(props: RentalPaymentModalProps) {
   return <ViewerPaymentModal {...props} />;
 }
 
-const LOAD_FAILED = 'Không thể tải thông tin yêu cầu chuyển khoản.';
+const LOAD_FAILED = 'Không thể tải thông tin thanh toán.';
 
 /** Web mounts the sheet only once `profile.id` is known, and keys it with that id. */
 function ViewerPaymentModal(props: RentalPaymentModalProps) {
@@ -99,6 +104,12 @@ function ScopedPaymentModal({
   const [payment, setPayment] = useState<PaymentRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const [showReportForm, setShowReportForm] = useState(false);
+  const [manual, setManual] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const lock = useActionLock();
+  useEffect(() => {
+    setManual(false);
+  }, [payment?.status, payment?.id, payment?.totalAmount, payment?.rejectedAt, payment?.paymentBlocked]);
   const [proof, setProof] = useState(EMPTY_PROOF);
   useDiscardDroppedFiles([proof.file]);
   const alive = useRef(true);
@@ -129,6 +140,10 @@ function ScopedPaymentModal({
           setPayment(next);
           // Mobile guard, stricter than web: a draft never moves to another payment.
           if (flow.bind(next.id)) setShowReportForm(false);
+          if (next.paymentBlocked) {
+            flow.remove();
+            setShowReportForm(false);
+          }
         } catch (error) {
           if (alive.current) toast.error(getApiErrorMessage(error, LOAD_FAILED));
         } finally {
@@ -147,15 +162,36 @@ function ScopedPaymentModal({
   }, [refresh]);
   useNotificationChangeSync(
     (event) =>
-      event.type === 'payment-changed' &&
-      (!event.paymentId || event.paymentId === (paymentId ?? payment?.id)),
+      (event.type === 'payment-changed' &&
+        (!event.paymentId || event.paymentId === (paymentId ?? payment?.id))) ||
+      (event.type === 'complaint-changed' && event.requestId === request.id),
     refresh
   );
 
   const presentation = paymentTransferPresentation(payment);
   const totalAmount = presentation.total;
   const isConfirmed = payment?.status === 'CONFIRMED';
-  const isReported = payment?.status === 'TRANSFER_REPORTED';
+  const isReported = !payment?.paymentBlocked && payment?.status === 'TRANSFER_REPORTED';
+  const cash = payment?.paymentMethod === 'CASH' && payment.status !== 'REJECTED';
+  const record: RecordPayment = (task) =>
+    void lock.run(async () => {
+      setBusy(true);
+      try {
+        const updated = await task();
+        if (!alive.current) return;
+        setPayment(updated);
+        setManual(false);
+        toast.success('Đã cập nhật khoản thanh toán.');
+        onPaymentSuccess?.(updated);
+      } catch (cause) {
+        if (alive.current) {
+          toast.error(getApiErrorMessage(cause, 'Chưa cập nhật được thanh toán.'));
+          await refresh();
+        }
+      } finally {
+        if (alive.current) setBusy(false);
+      }
+    });
   const { windowClosed, canReport } = transferReportState(payment, viewerId, nowMs);
   const confirmedText = presentation.refund
     ? 'Người thuê đã xác nhận nhận đủ tiền hoàn'
@@ -174,20 +210,22 @@ function ScopedPaymentModal({
 
   return (
     <ModalShell
-      title="Phiếu hướng dẫn chuyển khoản trực tiếp"
+      title="Thanh toán trực tiếp"
       icon="card-outline"
       scrollRef={scroll}
       onClose={onClose}
       headerExtra={
         <Text className="w-full text-xs text-muted-foreground">
           Yêu cầu thuê #{request.id.slice(0, 8).toUpperCase()}
-          {payment?.transferReference ? ` • Ref: ${payment.transferReference}` : ''}
+          {!manual && !cash && !payment?.paymentBlocked && payment?.transferReference
+            ? ` • Ref: ${payment.transferReference}`
+            : ''}
         </Text>
       }
       footer={
         <>
           <ActionButton label="Đóng" variant="secondary" onClick={onClose} />
-          {!loading && payment && (canReport || isReported) && !showReportForm ? (
+          {!loading && !manual && payment && (canReport || isReported) && !showReportForm ? (
             isReported ? (
               <View className="flex-1 flex-row items-center justify-end gap-1.5">
                 <Icon name="time-outline" size={18} className="text-warning" />
@@ -217,7 +255,7 @@ function ScopedPaymentModal({
         </>
       }>
       {loading ? (
-        <LoadingBlock label="Đang tải thông tin chuyển khoản..." />
+        <LoadingBlock label="Đang tải thông tin thanh toán..." />
       ) : !payment ? (
         <View className="items-center gap-2 py-12">
           <Icon name="warning-outline" size={32} className="text-warning" />
@@ -227,20 +265,23 @@ function ScopedPaymentModal({
         </View>
       ) : (
         <View className="gap-4">
-          <ToneBox tone="info">
-            <Text className="text-sm font-bold text-foreground">
-              Chuyển khoản trực tiếp đến tài khoản {presentation.recipient}
-            </Text>
-            <PolicyNotice
-              title="Chuyển khoản trực tiếp"
-              summary="HomeSpace không nhận, giữ hoặc xử lý tiền.">
-              <Text className="text-sm leading-6 text-secondary">
-                HomeSpace không nhận, giữ hoặc xử lý tiền. Khoản tiền được chuyển trực tiếp đến tài
-                khoản của {presentation.recipient}. Vui lòng kiểm tra đúng tên chủ tài khoản trước
-                khi chuyển.
+          <PaymentMethodSummary payment={payment} />
+          {!cash && !manual && !payment.paymentBlocked ? (
+            <ToneBox tone="info">
+              <Text className="text-sm font-bold text-foreground">
+                Chuyển khoản trực tiếp đến tài khoản {presentation.recipient}
               </Text>
-            </PolicyNotice>
-          </ToneBox>
+              <PolicyNotice
+                title="Chuyển khoản trực tiếp"
+                summary="HomeSpace không nhận, giữ hoặc xử lý tiền.">
+                <Text className="text-sm leading-6 text-secondary">
+                  HomeSpace không nhận, giữ hoặc xử lý tiền. Khoản tiền được chuyển trực tiếp đến
+                  tài khoản của {presentation.recipient}. Vui lòng kiểm tra đúng tên chủ tài khoản
+                  trước khi chuyển.
+                </Text>
+              </PolicyNotice>
+            </ToneBox>
+          ) : null}
 
           {isConfirmed ? (
             <StatusBanner
@@ -248,7 +289,7 @@ function ScopedPaymentModal({
               icon="checkmark-circle"
               title={confirmedText}
               lines={[
-                'Khoản chuyển đã được xác nhận. Xem tiến trình hồ sơ để biết bước tiếp theo.',
+                'Khoản thanh toán đã được xác nhận. Xem tiến trình hồ sơ để biết bước tiếp theo.',
               ]}
             />
           ) : null}
@@ -256,13 +297,15 @@ function ScopedPaymentModal({
             <StatusBanner
               status="TRANSFER_REPORTED"
               icon="time-outline"
-              title={`Đã gửi chứng từ — chờ ${presentation.recipient} xác nhận`}
+              title={`Đã báo thanh toán — chờ ${presentation.recipient} xác nhận`}
               lines={[
-                'Chứng từ chuyển khoản đã được gửi. Bên nhận đang kiểm tra tài khoản ngân hàng để xác nhận giao dịch.',
+                cash
+                  ? 'Bên nhận sẽ kiểm tra số tiền đã giao.'
+                  : 'Bên nhận đang kiểm tra tài khoản ngân hàng để xác nhận giao dịch.',
               ]}
             />
           ) : null}
-          {payment.status === 'REJECTED' ? (
+          {!payment.paymentBlocked && payment.status === 'REJECTED' ? (
             <StatusBanner
               status="REJECTED"
               icon="ban-outline"
@@ -270,8 +313,8 @@ function ScopedPaymentModal({
               lines={[
                 payment.rejectedReason ? `Lý do từ chối: "${payment.rejectedReason}"` : '',
                 windowClosed
-                  ? 'Đã quá hạn chuyển khoản nên chưa thể gửi lại chứng từ. Nếu bạn đã chuyển tiền, hãy nhờ chủ nhà đối soát hoặc mở lại thanh toán.'
-                  : 'Vui lòng kiểm tra lại biến động số dư tài khoản ngân hàng hoặc đính kèm lại chứng từ chính xác bên dưới.',
+                  ? 'Đã quá hạn thanh toán. Hãy nhờ chủ nhà kiểm tra số tiền thực nhận hoặc mở lại thanh toán.'
+                  : 'Nếu đã trả tiền, hãy liên hệ bên nhận để kiểm tra trước khi báo lại.',
               ]}
             />
           ) : null}
@@ -292,14 +335,14 @@ function ScopedPaymentModal({
               title="Ghi chú khoản thanh toán"
               text={
                 !presentation.detailed
-                  ? 'Chưa có đủ chi tiết phân bổ. Số tiền cần chuyển theo tổng trên yêu cầu này.'
+                  ? 'Chưa có đủ chi tiết phân bổ. Số tiền thanh toán theo tổng trên yêu cầu này.'
                   : presentation.refund
                     ? 'Khoản hoàn căn cứ tiền thực nhận đã được xác nhận. Hoàn tất khi người thuê xác nhận đã nhận đủ tiền.'
                     : '* Phí dịch vụ cố định, điện/nước theo thực tế và khoản phát sinh được quyết toán vào cuối kỳ thuê, không thu trong khoản ban đầu.'
               }
             />
             <View className="gap-0.5 border-t border-border pt-3">
-              <Text className="text-sm font-bold text-foreground">Tổng tiền cần chuyển</Text>
+              <Text className="text-sm font-bold text-foreground">Tổng số tiền</Text>
               <Text className="text-xs text-muted-foreground">
                 {presentation.transferDescription}
               </Text>
@@ -309,7 +352,15 @@ function ScopedPaymentModal({
             </View>
           </Card>
 
-          <PayeeAccount payment={payment} total={totalAmount} recipient={presentation.recipient} />
+          {showReportForm && canReport ? null : (
+            <ManualPayment payment={payment} busy={busy} onToggle={setManual} onRecord={record}>
+              <PayeeAccount
+                payment={payment}
+                total={totalAmount}
+                recipient={presentation.recipient}
+              />
+            </ManualPayment>
+          )}
 
           {showReportForm && canReport ? (
             <PaymentProofForm

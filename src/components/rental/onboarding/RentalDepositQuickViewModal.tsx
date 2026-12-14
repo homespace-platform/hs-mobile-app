@@ -4,6 +4,11 @@ import { Text, View } from 'react-native';
 
 import ActionButton from '@/components/rental/shared/ActionButton';
 import { useActionDialog } from '@/components/rental/shared/ActionDialog';
+import ManualPayment, {
+  PaymentMethodSummary,
+  type RecordPayment,
+} from '@/components/rental/billing/ManualPayment';
+import { assertSameReview } from '@/components/rental/billing/logic';
 import Badge from '@/components/rental/shared/Badge';
 import { Card } from '@/components/rental/shared/Card';
 import InfoRow from '@/components/rental/shared/InfoRow';
@@ -19,6 +24,7 @@ import {
   selectOnboardingPayment,
 } from '@/lib/rental/rental-deposit-quick-view';
 import { paymentStatus } from '@/lib/rental/rental-labels';
+import { useNotificationChangeSync } from '@/lib/rental-sync/hooks';
 import { readOnboarding } from '@/lib/rental/rental-onboarding-read';
 import { formatVND } from '@/lib/rental/rental-request.helper';
 import paymentService from '@/services/rental/payment-request.service';
@@ -46,19 +52,19 @@ export function RentalReceiptNotice({
   const line = 'text-xs leading-5 text-foreground';
   return (
     <ToneBox tone="warning">
-      <View accessibilityLabel="Khoản chuyển chờ xác nhận" className="gap-1">
+      <View accessibilityLabel="Khoản thanh toán chờ xác nhận" className="gap-1">
         <Text className="text-sm font-semibold text-warning">
-          {paymentSummaryTitle(payment)} · Khách đã báo chuyển, chờ bạn xác nhận
+          {paymentSummaryTitle(payment)} · Khách đã báo thanh toán, chờ bạn xác nhận
         </Text>
         <Text className="text-xl font-bold text-foreground">{formatVND(payment.totalAmount)}</Text>
         {payment.transferReference ? (
           <Text selectable className={line}>
-            Nội dung chuyển khoản: {payment.transferReference}
+            Mã tham chiếu: {payment.transferReference}
           </Text>
         ) : null}
         {payment.payerReportedAt ? (
           <Text className={line}>
-            Báo chuyển: {instant(payment.payerReportedAt)} (giờ Việt Nam)
+            Báo thanh toán: {instant(payment.payerReportedAt)} (giờ Việt Nam)
           </Text>
         ) : null}
         {payment.confirmationDueAt ? (
@@ -66,9 +72,7 @@ export function RentalReceiptNotice({
             Hạn xác nhận: {instant(payment.confirmationDueAt)} (giờ Việt Nam)
           </Text>
         ) : null}
-        <Text className={line}>
-          Báo chuyển chưa có nghĩa đã nhận tiền. Đối chiếu chứng từ và tài khoản trước khi xác nhận.
-        </Text>
+        <Text className={line}>Chỉ xác nhận khi đã thực nhận đủ tiền.</Text>
       </View>
       <ActionButton label="Kiểm tra & xác nhận" onClick={onOpen} />
     </ToneBox>
@@ -80,6 +84,7 @@ export function ReservationReceipt({
   actorId,
   isLandlord,
   busy = false,
+  onRecord,
   onConfirm,
   onReject,
   onProof,
@@ -88,6 +93,7 @@ export function ReservationReceipt({
   actorId: string | null;
   isLandlord: boolean;
   busy?: boolean;
+  onRecord: RecordPayment;
   onConfirm: () => void;
   onReject: () => void;
   onProof: (storageId: string) => void;
@@ -116,26 +122,31 @@ export function ReservationReceipt({
           : null}
       </View>
       <Card>
-        <InfoRow label="Nội dung chuyển khoản" value={payment.transferReference || '—'} />
-        <InfoRow label="Khách báo chuyển lúc" value={instant(payment.payerReportedAt)} />
-        <InfoRow label="Hạn báo chuyển" value={instant(payment.dueAt)} />
+        <PaymentMethodSummary payment={payment} />
+        {payment.payerReportedAt ? (
+          <InfoRow label="Khách báo thanh toán lúc" value={instant(payment.payerReportedAt)} />
+        ) : null}
+        <InfoRow label="Hạn thanh toán" value={instant(payment.dueAt)} />
         <InfoRow
           label={payment.status === 'CONFIRMED' ? 'Đã xác nhận lúc' : 'Hạn xác nhận'}
           value={instant(
             payment.status === 'CONFIRMED' ? payment.confirmedAt : payment.confirmationDueAt
           )}
         />
-        {account ? (
-          <InfoRow
-            label="Tài khoản nhận tiền"
-            value={`${account.bankName} · ${account.accountNumber} · ${account.accountHolderName}`}
-            stacked
-          />
-        ) : null}
+        <ManualPayment payment={payment} busy={busy} onRecord={onRecord}>
+          <InfoRow label="Nội dung chuyển khoản" value={payment.transferReference || '—'} />
+          {account ? (
+            <InfoRow
+              label="Tài khoản nhận tiền"
+              value={`${account.bankName} · ${account.accountNumber} · ${account.accountHolderName}`}
+              stacked
+            />
+          ) : null}
+        </ManualPayment>
       </Card>
       <Card className="gap-3">
         <Text accessibilityRole="header" className="text-sm font-bold text-foreground">
-          Chứng từ người thuê đã gửi
+          Chứng từ thanh toán
         </Text>
         {payment.evidences?.length ? (
           payment.evidences.map((e, index) => (
@@ -169,12 +180,11 @@ export function ReservationReceipt({
       {review ? (
         <ToneBox tone="warning">
           <Text className="text-sm leading-6 text-warning">
-            Đối chiếu chứng từ và tài khoản ngân hàng. Chỉ xác nhận khi bạn đã thực nhận đủ{' '}
-            {formatVND(payment.totalAmount)}; báo chuyển chưa có nghĩa đã nhận tiền.
+            Chỉ xác nhận khi bạn đã thực nhận đủ {formatVND(payment.totalAmount)}.
           </Text>
           <ActionButton label="Xác nhận đã nhận đủ tiền" disabled={busy} onClick={onConfirm} />
           <ActionButton
-            label="Chưa nhận đủ / Từ chối chứng từ"
+            label="Chưa nhận đủ tiền"
             variant="secondary"
             disabled={busy}
             onClick={onReject}
@@ -268,6 +278,14 @@ function QuickViewBody({
   const refresh = () => {
     if (!actionLock.current) void reload(true);
   };
+  useNotificationChangeSync(
+    (event) =>
+      (event.type === 'complaint-changed' && event.requestId === request.id) ||
+      (event.type === 'payment-changed' && event.paymentId === data?.payment.id),
+    () => {
+      if (!loading && !actionLock.current && data) void reload(false);
+    }
+  );
   function selectPayment(id: string) {
     if (
       actionLock.current ||
@@ -299,32 +317,41 @@ function QuickViewBody({
         !(await confirm({
           title: 'Xác nhận đã nhận đủ tiền?',
           confirmLabel: 'Đã nhận đủ tiền',
-          description: `Bạn xác nhận đã thực nhận đủ ${formatVND(target.payment.totalAmount)} vào tài khoản ngân hàng. Báo chuyển chưa có nghĩa đã nhận tiền.`,
+          description: `Bạn đã thực nhận đủ ${formatVND(target.payment.totalAmount)} ${target.payment.paymentMethod === 'CASH' ? 'bằng tiền mặt' : 'qua chuyển khoản'}?`,
         }))
       )
         return;
     } else {
       const answer = await askReason({
-        title: 'Chưa nhận đủ tiền / từ chối chứng từ',
+        title: 'Chưa nhận đủ tiền',
         label: 'Lý do',
         minLength: 1,
         tone: 'warning',
         confirmLabel: 'Gửi lý do',
-        description: 'Người thuê sẽ nhận được lý do này và gửi lại chứng từ.',
+        description: 'Người thuê sẽ nhận được lý do này và có thể báo lại.',
       });
       if (!answer) return;
       reason = answer;
     }
     if (actionLock.current || !alive.current) return;
+    await record(async () => {
+      await assertSameReview(target.payment, paymentService.getPaymentRequest);
+      return received
+        ? paymentService.confirmReceipt(target.payment.id, target.payment.payerReportedAt)
+        : paymentService.rejectReceipt(target.payment.id, { reason }, target.payment.payerReportedAt);
+    });
+  }
+
+  async function record(task: () => Promise<PaymentRequest>) {
+    if (actionLock.current || !alive.current || !data) return;
+    const target = data;
     actionLock.current = true;
     setBusy(true);
     sequence.current++;
     try {
-      const payment = received
-        ? await paymentService.confirmReceipt(target.payment.id)
-        : await paymentService.rejectReceipt(target.payment.id, { reason });
+      const payment = await task();
       if (alive.current) setData({ ...target, payment });
-      toast.success(received ? 'Đã xác nhận nhận đủ tiền.' : 'Đã ghi nhận từ chối chứng từ.');
+      toast.success('Đã cập nhật thanh toán.');
       const updates = await Promise.allSettled([load(false), Promise.resolve().then(onUpdated)]);
       if (alive.current && updates.some((result) => result.status === 'rejected'))
         setError(
@@ -410,6 +437,7 @@ function QuickViewBody({
               actorId={data.userId}
               isLandlord={data.view.askerRole === 'LANDLORD'}
               busy={busy || !!error}
+              onRecord={record}
               onConfirm={() => void decide(true)}
               onReject={() => void decide(false)}
               onProof={(id) => void proof(id)}

@@ -17,7 +17,7 @@ const time = (value: unknown) => {
   return Number.isNaN(new Date(raw).getTime()) ? raw : vnDateTime(raw);
 };
 const STATUS: Record<string, string> = {
-  CONFIRMED: 'Hai bên đã xác nhận',
+  CONFIRMED: 'Đã xác nhận thanh toán',
   PAID: 'Đã thanh toán',
   PAID_MOCK: 'Thanh toán thử nghiệm',
   PENDING: 'Chờ xác nhận',
@@ -85,11 +85,11 @@ export default function ContractInitialPaymentSection({
       <View>
         <FieldRow label="Trạng thái xác nhận" value={status(p.status)} />
         <FieldRow label="Tổng tiền ban đầu" value={formatMoney(p.totalAmount)} />
-        <FieldRow label="Người thuê báo chuyển" value={time(p.payerReportedAt)} />
-        <FieldRow label="Chủ nhà xác nhận nhận" value={time(p.payeeConfirmedAt)} />
-        <FieldRow label="Hoàn tất xác nhận hai chiều" value={time(p.confirmedAt)} />
-        <FieldRow label="Nội dung chuyển khoản" value={p.transferReference} />
-        <FieldRow label="Mã giao dịch ngân hàng" value={p.bankTransactionReference} />
+        <FieldRow label="Người thuê báo thanh toán" value={time(p.payerReportedAt)} />
+        <FieldRow label="Chủ nhà xác nhận nhận tiền" value={time(p.payeeConfirmedAt)} />
+        <FieldRow label="Hoàn tất xác nhận" value={time(p.confirmedAt)} />
+        <FieldRow label="Thông tin thanh toán" value={p.transferReference} />
+        {p.bankTransactionReference ? <FieldRow label="Mã giao dịch ngân hàng" value={p.bankTransactionReference} /> : null}
         <FieldRow label="Thời điểm thanh toán đã lưu" value={time(p.paidAt)} />
         <FieldRow label="Mã tham chiếu thanh toán đã lưu" value={p.transactionCode} />
       </View>

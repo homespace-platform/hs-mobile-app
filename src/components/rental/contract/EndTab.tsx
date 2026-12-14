@@ -41,8 +41,8 @@ function CancelRules({ preActive }: { preActive: boolean }) {
         toàn bộ số tiền đã chuyển.
       </NoticeText>
       <NoticeText muted>
-        Tiền hoàn được chuyển khoản; người nhận xác nhận đã nhận (sau một khoảng thời gian không
-        phản hồi, hệ thống sẽ tự xác nhận).
+        Hai bên có thể hoàn tiền bằng chuyển khoản hoặc tiền mặt. Chỉ xác nhận khi đã nhận đủ.
+        Khoản tiền mặt thiếu bằng chứng cần được bên nhận xác nhận trực tiếp.
       </NoticeText>
     </PolicyNotice>
   ) : (

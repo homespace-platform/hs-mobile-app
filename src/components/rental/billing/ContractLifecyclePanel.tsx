@@ -99,6 +99,7 @@ function Lifecycle({ contractId, isLandlord, onUpdated, showLedger = true, onNav
   }, [refresh]);
   useNotificationChangeSync(
     (event) =>
+      (event.type === 'complaint-changed' && event.requestId === data?.rentalRequestId) ||
       event.type === 'payment-changed' ||
       (event.type === 'invoice-changed' &&
         (!event.contractId || event.contractId === contractId)) ||

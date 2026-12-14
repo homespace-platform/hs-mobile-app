@@ -1,6 +1,6 @@
 import axiosClient from './client';
 import type { ApiResponse } from '@/types/api';
-import type { PaymentRequest } from '@/types/rental/payment-request.type';
+import type { PaymentRequest, RentalPaymentMethod } from '@/types/rental/payment-request.type';
 
 export interface RentalStartChange {
   id: string;
@@ -156,11 +156,17 @@ export const rentalOnboardingService = {
       await axiosClient.put<ApiResponse<RentalOnboarding>>(`${base(id)}/cancellation`, { approve })
     ).data.result;
   },
-  async review(id: string, paymentId: string, received: boolean, reason: string) {
+  async review(
+    id: string,
+    paymentId: string,
+    received: boolean,
+    reason: string,
+    paymentMethod?: RentalPaymentMethod
+  ) {
     return (
       await axiosClient.put<ApiResponse<RentalOnboarding>>(
         `${base(id)}/payments/${paymentId}/review`,
-        { received, reason }
+        { received, reason, paymentMethod }
       )
     ).data.result;
   },

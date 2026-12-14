@@ -37,6 +37,7 @@ export function canReviewReservationReceipt(
 ) {
   return (
     isLandlord &&
+    !payment.paymentBlocked &&
     !!actorId &&
     actorId === payment.payeeId &&
     payment.direction === 'TENANT_TO_LANDLORD' &&

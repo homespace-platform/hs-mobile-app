@@ -1,4 +1,5 @@
 export type ComplaintCategory =
+  | 'PAYMENT'
   | 'DEPOSIT_SETTLEMENT'
   | 'HANDOVER'
   | 'CONDITION'
@@ -11,6 +12,7 @@ export interface ComplaintCase {
   id: string;
   rentalRequestId: string;
   contractId?: string;
+  paymentId?: string;
   tenantId: string;
   landlordId: string;
   category: ComplaintCategory;
@@ -24,7 +26,7 @@ export interface ComplaintCase {
   responseDueFor?: string;
   overdue: boolean;
   assignedTo?: string;
-  outcome?: 'RECORD_FINDING' | 'REVISE_SETTLEMENT';
+  outcome?: 'RECORD_FINDING' | 'REVISE_SETTLEMENT' | 'LANDLORD_FAVORED' | 'TENANT_FAVORED';
   decision?: string;
   proposedBy?: string;
   proposalReason?: string;
@@ -66,6 +68,7 @@ export interface ComplaintAction {
   requestedFrom?: string;
 }
 export const complaintCategories: Record<ComplaintCategory, string> = {
+  PAYMENT: 'Thanh toán / hoàn tiền',
   DEPOSIT_SETTLEMENT: 'Khấu trừ / quyết toán cọc',
   HANDOVER: 'Bàn giao nhà',
   CONDITION: 'Hiện trạng phòng',

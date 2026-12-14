@@ -127,6 +127,19 @@ test('pay / confirm / review buttons equal the web for every role, direction and
   }
 });
 
+test('a disputed payment cannot be paid or reviewed, including late review and refunds', () => {
+  for (const direction of DIRECTIONS) {
+    for (const status of ['REJECTED', 'AWAITING_TRANSFER', 'TRANSFER_REPORTED']) {
+      const payment = { direction, status, payerId: 'payer', paymentBlocked: true, totalAmount: 5, type: 'INITIAL' };
+      assert.equal(logic.transferReportState(payment, 'payer', Date.parse(NOW)).canReport, false);
+      for (const owner of [true, false]) {
+        const state = logic.paymentCardState(payment, { serverNow: NOW }, owner);
+        assert.equal(state.canPay || state.canReview || state.canReceive, false);
+      }
+    }
+  }
+});
+
 test('only the right side may move money', () => {
   const view = { serverNow: NOW };
   const buttons = (direction, status, isOwner) => {

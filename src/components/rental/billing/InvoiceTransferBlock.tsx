@@ -7,6 +7,7 @@ import { money } from '@/lib/rental/MonthlyInvoicesSection';
 import type { PaymentRequest } from '@/types/rental/payment-request.type';
 
 import { ProofField, StorageLinks } from './common';
+import ManualPayment, { PaymentMethodSummary, type RecordPayment } from './ManualPayment';
 import type { BoundProof, invoiceCardState } from './logic';
 
 export default function InvoiceTransferBlock({
@@ -14,6 +15,7 @@ export default function InvoiceTransferBlock({
   state,
   isLandlord,
   busy,
+  onRecord,
   proof,
   onProof,
   onReport,
@@ -25,6 +27,7 @@ export default function InvoiceTransferBlock({
   isLandlord: boolean;
   /** An action of the section is running. */
   busy: boolean;
+  onRecord: RecordPayment;
   proof: BoundProof | undefined;
   onProof: (proof: BoundProof | undefined) => void;
   onReport: () => void;
@@ -36,48 +39,50 @@ export default function InvoiceTransferBlock({
   return (
     <View className="gap-3 rounded-2xl border border-border bg-background p-3">
       <Text accessibilityRole="header" className="text-base font-bold text-foreground">
-        Chuyển khoản trực tiếp cho chủ nhà
+        Thanh toán trực tiếp cho chủ nhà
       </Text>
-      <View>
-        <InfoRow label="Ngân hàng" value={bank?.bankName || bank?.bankCode || ''} />
-        <InfoRow label="Số tài khoản" value={bank?.accountNumber ?? ''} />
-        <InfoRow label="Người nhận" value={bank?.accountHolderName ?? ''} />
-        <InfoRow label="Số tiền" value={money(payment.totalAmount)} strong />
-        <InfoRow label="Nội dung chuyển khoản" value={payment.transferReference} stacked mono />
-      </View>
-      {state.showQr ? (
-        <Image
-          source={{ uri: payment.qrImageUrl }}
-          accessible
-          accessibilityLabel="VietQR thanh toán hóa đơn"
-          resizeMode="contain"
-          className="h-[180px] w-[180px] self-center rounded-xl border border-border bg-muted"
-        />
-      ) : null}
-      {state.showReport ? (
-        <ProofField
-          // A draft belongs to one payment.
-          key={payment.id}
-          label="Chứng từ chuyển khoản (ảnh hoặc PDF, tối đa 15 MB)"
-          sizeMessage="Chứng từ tối đa 15 MB."
-          payment={payment}
-          proof={proof}
-          onProof={onProof}
-          busy={busy}
-          onSend={onReport}
-        />
-      ) : null}
-      {payment.status === 'TRANSFER_REPORTED' ? (
+      <InfoRow label="Số tiền" value={money(payment.totalAmount)} strong />
+      <PaymentMethodSummary payment={payment} />
+      <ManualPayment payment={payment} busy={busy} onRecord={onRecord}>
+        <View>
+          <InfoRow label="Ngân hàng" value={bank?.bankName || bank?.bankCode || ''} />
+          <InfoRow label="Số tài khoản" value={bank?.accountNumber ?? ''} />
+          <InfoRow label="Người nhận" value={bank?.accountHolderName ?? ''} />
+          <InfoRow label="Nội dung chuyển khoản" value={payment.transferReference} stacked mono />
+        </View>
+        {state.showQr ? (
+          <Image
+            source={{ uri: payment.qrImageUrl }}
+            accessible
+            accessibilityLabel="VietQR thanh toán hóa đơn"
+            resizeMode="contain"
+            className="h-[180px] w-[180px] self-center rounded-xl border border-border bg-muted"
+          />
+        ) : null}
+        {state.showReport ? (
+          <ProofField
+            // A draft belongs to one payment.
+            key={payment.id}
+            label="Chứng từ chuyển khoản (ảnh hoặc PDF, tối đa 15 MB)"
+            sizeMessage="Chứng từ tối đa 15 MB."
+            payment={payment}
+            proof={proof}
+            onProof={onProof}
+            busy={busy}
+            onSend={onReport}
+          />
+        ) : null}
+      </ManualPayment>
+      {!payment.paymentBlocked && payment.status === 'TRANSFER_REPORTED' ? (
         <Text className="text-sm leading-6 text-primary">
           {isLandlord
-            ? 'Người thuê đã báo chuyển và gửi chứng từ — vui lòng kiểm tra và xác nhận đã nhận tiền.'
-            : 'Đã báo chuyển, đã gửi chứng từ — chờ chủ nhà xác nhận.'}
+            ? 'Người thuê đã báo thanh toán. Vui lòng kiểm tra số tiền thực nhận.'
+            : 'Đã báo thanh toán, đang chờ chủ nhà xác nhận.'}
         </Text>
       ) : null}
-      {payment.status === 'REJECTED' ? (
+      {!payment.paymentBlocked && payment.status === 'REJECTED' ? (
         <Text accessibilityRole="alert" className="text-sm leading-6 text-danger">
-          Chủ nhà chưa chấp nhận chứng từ:{' '}
-          {payment.rejectedReason || 'Vui lòng kiểm tra và gửi lại.'}
+          Chủ nhà chưa xác nhận: {payment.rejectedReason || 'Vui lòng kiểm tra và gửi lại.'}
         </Text>
       ) : null}
       {evidences.length > 0 ? (
@@ -100,7 +105,7 @@ export default function InvoiceTransferBlock({
             onClick={onConfirm}
           />
           <ActionButton
-            label="Không chấp nhận chứng từ"
+            label="Chưa nhận đủ tiền"
             variant="danger"
             disabled={busy}
             onClick={onReject}

@@ -122,7 +122,7 @@ export function presentRentalRequest({
       { label: 'Chờ xác nhận hoàn tiền', tone: 'warning' },
       'refund',
       landlord
-        ? 'Chuyển khoản hoàn tiền; người thuê xác nhận khi đã nhận.'
+        ? 'Hoàn tiền trực tiếp và chờ người thuê xác nhận.'
         : 'Xác nhận khi bạn đã nhận lại tiền.'
     );
 
@@ -133,11 +133,11 @@ export function presentRentalRequest({
   if (payment === 'TRANSFER_REPORTED' || (stage && REPORTED_STAGES.includes(stage)))
     return done(
       landlord
-        ? { label: 'Khách đã báo chuyển · chờ bạn xác nhận', tone: 'warning' }
+        ? { label: 'Khách đã báo thanh toán · chờ bạn xác nhận', tone: 'warning' }
         : { ...paymentStatus('TRANSFER_REPORTED'), tone: 'info' },
       'reported',
       landlord
-        ? 'Đối chiếu tài khoản trước khi xác nhận đã nhận tiền.'
+        ? 'Kiểm tra số tiền thực nhận trước khi xác nhận.'
         : 'Chờ chủ nhà xác nhận đã nhận tiền.'
     );
 
@@ -147,8 +147,8 @@ export function presentRentalRequest({
         paymentStatus('REJECTED'),
         'rejected',
         landlord
-          ? 'Đã quá hạn chuyển khoản. Hãy đối soát và xác nhận đã nhận tiền, hoặc mở lại thanh toán cho người thuê.'
-          : 'Đã quá hạn chuyển khoản, chưa thể gửi lại chứng từ. Nếu đã chuyển tiền, hãy nhờ chủ nhà đối soát hoặc mở lại thanh toán.'
+          ? 'Đã quá hạn thanh toán. Hãy kiểm tra số tiền thực nhận hoặc mở lại thanh toán cho người thuê.'
+          : 'Đã quá hạn thanh toán. Nếu đã trả tiền, hãy nhờ chủ nhà kiểm tra hoặc mở lại thanh toán.'
       ),
       lapsed: true,
     };
@@ -157,7 +157,9 @@ export function presentRentalRequest({
     return done(
       paymentStatus('REJECTED'),
       'rejected',
-      landlord ? 'Chờ người thuê gửi lại chứng từ.' : 'Gửi lại chứng từ hoặc chuyển khoản lại.'
+      landlord
+        ? 'Chờ người thuê kiểm tra và báo lại.'
+        : 'Kiểm tra lý do và liên hệ chủ nhà trước khi thanh toán lại.'
     );
 
   if (contract?.status && CONTRACT_STAGES.includes(contract.status))
@@ -184,7 +186,7 @@ export function presentRentalRequest({
       ? { label: 'Chờ khách thanh toán', tone: 'warning' }
       : { label: 'Chờ bạn thanh toán', tone: 'warning' },
     'unpaid',
-    landlord ? 'Khách cần chuyển khoản giữ chỗ trước hạn.' : 'Chuyển khoản trước hạn để giữ phòng.'
+    landlord ? 'Khách cần thanh toán giữ chỗ trước hạn.' : 'Thanh toán trước hạn để giữ phòng.'
   );
 }
 

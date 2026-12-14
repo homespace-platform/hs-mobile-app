@@ -3,6 +3,7 @@ import { saveBase64ToCache } from './files';
 import type { ApiResponse, PageResponse } from '@/types/api';
 
 export interface PaymentReceipt {
+  paymentMethod?: 'CASH' | 'BANK_TRANSFER';
   id: string;
   paymentId: string;
   receiptNumber: string;
@@ -16,7 +17,7 @@ export interface PaymentReceipt {
   contractNumber?: string;
   propertyAddress?: string;
   periodLabel?: string;
-  transferReference: string;
+  transferReference?: string | null;
   pdfStatus: 'PENDING' | 'READY' | 'FAILED';
   snapshotHash: string;
 }

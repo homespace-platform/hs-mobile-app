@@ -36,14 +36,14 @@ export default function PaymentLinkScreen({
   const { userId, failed, retry } = useViewer();
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
-      <ScreenHeader title="Yêu cầu chuyển khoản" onBack={onBack} />
+      <ScreenHeader title="Yêu cầu thanh toán" onBack={onBack} />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         contentContainerClassName="gap-4 p-4">
         {failed ? (
           <ErrorBlock
-            message="Yêu cầu chuyển khoản chỉ hiển thị cho các bên liên quan."
+            message="Yêu cầu thanh toán chỉ hiển thị cho các bên liên quan."
             onRetry={retry}
           />
         ) : userId ? (
@@ -107,7 +107,7 @@ function Lookup({
   if (result === 'failed')
     return (
       <ErrorBlock
-        message="Không thể tải danh sách yêu cầu chuyển khoản."
+        message="Không thể tải danh sách yêu cầu thanh toán."
         onRetry={() => void load()}
       />
     );
@@ -137,7 +137,11 @@ function Lookup({
   return (
     <View className="rounded-2xl border border-border bg-surface p-4">
       <InfoRow label="Số tiền" value={currencyVnd(result.totalAmount)} strong />
-      <InfoRow label="Nội dung chuyển khoản" value={result.transferReference} stacked />
+      {result.paymentMethod === 'CASH' ? (
+        <InfoRow label="Phương thức" value="Tiền mặt" />
+      ) : (
+        <InfoRow label="Nội dung chuyển khoản" value={result.transferReference} stacked />
+      )}
     </View>
   );
 }
@@ -168,7 +172,12 @@ function Settlement({
       if (token === sequence.current) setStale(true);
     }
   }, [payment.id, userId, onChange]);
-  useNotificationChangeSync((event) => event.type === 'payment-changed', refresh);
+  useNotificationChangeSync(
+    (event) =>
+      event.type === 'payment-changed' ||
+      (event.type === 'complaint-changed' && event.requestId === payment.rentalRequestId),
+    refresh
+  );
   const payerId = payment.direction === 'LANDLORD_TO_TENANT' ? payment.payerId : payment.payeeId;
   return (
     <View className="gap-3">

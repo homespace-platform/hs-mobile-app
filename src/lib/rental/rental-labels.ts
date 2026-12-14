@@ -56,7 +56,7 @@ export const contractStatus = (
 
 const PAYMENT: Record<string, Labeled> = {
   AWAITING_TRANSFER: { label: 'Chưa thanh toán', tone: 'warning' },
-  TRANSFER_REPORTED: { label: 'Đã báo chuyển · chờ xác nhận', tone: 'info' },
+  TRANSFER_REPORTED: { label: 'Đã báo thanh toán · chờ xác nhận', tone: 'info' },
   CONFIRMED: { label: 'Đã xác nhận', tone: 'success' },
   REJECTED: { label: 'Chứng từ chưa được chấp nhận', tone: 'danger' },
   OVERDUE: { label: 'Đã quá hạn', tone: 'danger' },
@@ -118,14 +118,14 @@ const COPY: Record<
   Partial<Record<Role, string>> & { other?: string; hint?: string }
 > = {
   PAY_DEPOSIT: {
-    TENANT: 'Chuyển khoản tiền giữ chỗ',
-    LANDLORD: 'Chờ người thuê chuyển khoản giữ chỗ',
+    TENANT: 'Thanh toán tiền giữ chỗ',
+    LANDLORD: 'Chờ người thuê thanh toán giữ chỗ',
     hint: 'Hoàn tất trước hạn để giữ phòng.',
   },
   CONFIRM_DEPOSIT: {
     LANDLORD: 'Xác nhận đã nhận tiền giữ chỗ',
     TENANT: 'Chờ chủ nhà xác nhận tiền giữ chỗ',
-    hint: 'Chỉ xác nhận khi tiền đã vào tài khoản.',
+    hint: 'Chỉ xác nhận khi bạn đã nhận đủ tiền.',
   },
   REVIEW_PAYMENT: {
     LANDLORD: 'Kiểm tra khoản chuyển cần xử lý',
@@ -151,14 +151,14 @@ const COPY: Record<
     hint: 'Tiền thuê tháng đầu và ký hợp đồng thuê sẽ mở vào ngày này.',
   },
   PAY_FIRST_RENT: {
-    TENANT: 'Chuyển khoản tiền thuê tháng đầu',
-    LANDLORD: 'Chờ người thuê chuyển tiền tháng đầu',
+    TENANT: 'Thanh toán tiền thuê tháng đầu',
+    LANDLORD: 'Chờ người thuê trả tiền tháng đầu',
     hint: 'Không thu lại tiền cọc.',
   },
   FIRST_RENT_OVERDUE: {
     LANDLORD: 'Tiền tháng đầu đã quá hạn',
     TENANT: 'Tiền tháng đầu đã quá hạn',
-    hint: 'Người thuê cần chuyển khoản sớm; chủ nhà có thể gửi thông báo xử lý.',
+    hint: 'Người thuê cần thanh toán sớm; chủ nhà có thể gửi thông báo xử lý.',
   },
   CONFIRM_FIRST_RENT: {
     LANDLORD: 'Xác nhận đã nhận tiền thuê tháng đầu',
@@ -197,8 +197,8 @@ const COPY: Record<
     hint: 'Xem đề nghị và phản hồi ở mục Hủy / kết thúc.',
   },
   SEND_REFUND: {
-    LANDLORD: 'Chuyển khoản hoàn tiền cho người thuê',
-    TENANT: 'Chờ chủ nhà chuyển khoản hoàn tiền',
+    LANDLORD: 'Hoàn tiền cho người thuê',
+    TENANT: 'Chờ chủ nhà hoàn tiền',
   },
   CONFIRM_REFUND: {
     TENANT: 'Xác nhận đã nhận tiền hoàn',

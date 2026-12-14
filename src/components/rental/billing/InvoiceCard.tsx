@@ -15,6 +15,7 @@ import { date, dateTime, money } from '@/lib/rental/MonthlyInvoicesSection';
 import type { Tone } from '@/lib/rental/rental-labels';
 import type { MonthlyInvoice } from '@/types/rental/monthly-invoice.type';
 import type { PaymentRequest } from '@/types/rental/payment-request.type';
+import { PaymentMethodSummary } from './ManualPayment';
 
 import { Notice, StorageLinks, ToneBox } from './common';
 import { invoiceMessage, type invoiceCardState } from './logic';
@@ -133,7 +134,7 @@ export default function InvoiceCard({
           </PolicyNotice>
         ) : null}
       </View>
-      {message.summary ? (
+      {payment?.paymentBlocked ? null : message.summary ? (
         <PolicyNotice
           tone={message.warn ? 'warning' : 'info'}
           title="Trạng thái hóa đơn"
@@ -211,9 +212,11 @@ export default function InvoiceCard({
       {state.showLateFee ? (
         <Text className="text-sm leading-6 text-danger">
           Trong tổng trên có {money(invoice.lateFeeAmount)} phí chậm thanh toán.{' '}
-          {invoice.lateFeeExempt
+          {payment?.paymentBlocked
+            ? 'Tạm dừng tính thêm phí trong thời gian giải quyết khiếu nại.'
+            : invoice.lateFeeExempt
             ? 'Phí đã chốt, không tăng thêm cho hóa đơn này.'
-            : 'Nếu đã chuyển tiền, hãy gửi chứng từ để tạm dừng tăng phí.'}
+            : 'Nếu đã trả tiền, hãy báo thanh toán để tạm dừng tăng phí.'}
         </Text>
       ) : null}
       {state.showResolutionPanels ? (
@@ -234,7 +237,8 @@ export default function InvoiceCard({
           />
         </>
       ) : null}
-      {state.showOriginalAmount && payment ? (
+      {payment && !state.showTransfer ? <PaymentMethodSummary payment={payment} /> : null}
+      {state.showOriginalAmount && payment && !payment.paymentBlocked && payment.paymentMethod !== 'CASH' ? (
         <PolicyNotice
           tone="neutral"
           title="Khoản chuyển gốc"
@@ -249,8 +253,13 @@ export default function InvoiceCard({
       {state.showOriginalProof && payment ? (
         <View className="gap-1 rounded-2xl border border-border bg-background p-3">
           <Text selectable className="text-sm leading-6 text-foreground">
-            Khoản chuyển gốc: <Text className="font-bold">{payment.transferReference}</Text> · Đã
-            xác nhận: {dateTime(payment.confirmedAt)}
+            {payment.paymentMethod !== 'CASH' ? (
+              <>
+                Khoản chuyển gốc: <Text className="font-bold">{payment.transferReference}</Text>{' '}
+                ·{' '}
+              </>
+            ) : null}
+            Đã xác nhận: {dateTime(payment.confirmedAt)}
           </Text>
           <StorageLinks
             ids={payment.evidences?.map((evidence) => evidence.storageObjectId)}

@@ -19,6 +19,7 @@ const SERVICES = [
   'contract-amendment',
   'contract-blockchain',
   'contract-lifecycle',
+  'contract-management',
   'monthly-invoice',
   'payment-request',
   'payment-receipt',
@@ -29,7 +30,15 @@ const SERVICES = [
 // Imported by rental screens on web, but already covered by other mobile modules:
 // appointment -> services/appointmentApi, notification -> notification API + lib/realtime,
 // membership-receipt -> services/rental/membership-receipt.service (mobile-specific shape).
-const OUTSIDE = ['appointment', 'notification', 'membership-receipt'];
+// Mobile already exposes rental-request-review via rentalRequestService.reviewCompeting,
+// and price-negotiation via services/priceNegotiationApi.
+const OUTSIDE = [
+  'appointment',
+  'notification',
+  'membership-receipt',
+  'rental-request-review',
+  'price-negotiation',
+];
 
 const PDF = '%PDF-1.7 fake';
 const PDF_BASE64 = Buffer.from(PDF).toString('base64');
@@ -294,6 +303,8 @@ test('rental request, AI review, onboarding, workflow and deposit agreement requ
     ['reopenSigning', 'r1', 'lý do'],
     ['decideCancel', 'r1', true],
     ['review', 'r1', 'p1', false, 'lý do'],
+    ['review', 'r1', 'p1', true, 'Đã nhận đủ tiền', 'CASH'],
+    ['review', 'r1', 'p1', true, 'Đã nhận đủ tiền', 'BANK_TRANSFER'],
   ]);
   await sameAll(sides, 'rental-workflow', [
     ['calculate', 'r/1', '2026-12-01', 'DAILY_PRORATED'],
@@ -447,10 +458,22 @@ test('amendment, blockchain, lifecycle and monthly invoice requests', async () =
   await sameAll(lists, 'monthly-invoice', [['list', 'c1']]);
 });
 
+test('reportTransfer rejects an answer that does not hold the uploaded proof, like web', async () => {
+  const sides = pair({
+    respond: () => ({ result: { id: 'p1', evidenceList: [{ id: 'e', storageObjectId: 'other' }] } }),
+  });
+  const { expected, actual } = await same(sides, 'payment-request', 'reportTransfer', [
+    'p1',
+    { expectedAmount: 10, proofStorageId: 's1' },
+  ]);
+  assert.match(expected.error, /chưa được ghi nhận/);
+  assert.equal(actual.error, expected.error);
+});
+
 test('payment requests are normalized like web; receipts and complaints match', async () => {
   const aliases = pair({
     respond: (method, url) => {
-      const raw = { id: 'p1', payeeAccount: { bankBin: '1' }, evidenceList: [{ id: 'e' }] };
+      const raw = { id: 'p1', payeeAccount: { bankBin: '1' }, evidenceList: [{ id: 'e', storageObjectId: 's1' }] };
       return { result: /\/(mine|contracts\/c1)$/.test(url) ? [raw, null] : raw };
     },
   });
@@ -460,12 +483,30 @@ test('payment requests are normalized like web; receipts and complaints match', 
     ['getMyPaymentRequests'],
     ['getContractPayments', 'c1'],
     ['reportTransfer', 'p1', { expectedAmount: 10, proofStorageId: 's1' }],
+    ['reportCash', 'p1', { expectedAmount: 10, handedAt: '2026-12-10T11:11:00Z' }],
+    [
+      'confirmDirect',
+      'p1',
+      {
+        expectedAmount: 10,
+        paymentMethod: 'CASH',
+        handedAt: '2026-12-10T11:11:00Z',
+        proofStorageId: 's1',
+      },
+    ],
     ['confirmReceipt', 'p1'],
     ['rejectReceipt', 'p1', { reason: 'lý do' }],
+    ['confirmReceipt', 'p1', '2026-12-10T11:11:00.123456Z'],
+    ['rejectReceipt', 'p1', { reason: 'lý do' }, '2026-12-10T11:11:00.123456Z'],
     ['createProofUploadSession', 'p1'],
     ['getProofUploadSessionStatus', 'p1', 's1'],
   ]);
   const sides = pair();
+  await sameAll(sides, 'contract-management', [
+    ['get', 'c1'],
+    ['act', 'c1', 'TERMINATE', { revision: 2, complaintId: 'k1' }],
+    ['act', 'c1', 'APPROVE_RESUME', { revision: 4, electricityStart: 0, waterStart: 5 }],
+  ]);
   await sameAll(sides, 'payment-receipt', [
     ['list', { role: 'LANDLORD', contractId: 'c1', page: 1, size: 12 }],
     ['list', {}],

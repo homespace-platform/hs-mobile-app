@@ -41,6 +41,7 @@ import {
   type BoundProof,
 } from './logic';
 import PaymentReceiptActions from './PaymentReceiptActions';
+import ManualPayment, { PaymentMethodSummary } from './ManualPayment';
 
 /** Mount with key={payment.id}. */
 export default function SettlementPaymentPanel({
@@ -109,36 +110,37 @@ export default function SettlementPaymentPanel({
     if (lock.held) return;
     const ok = await confirm({
       title: 'Xác nhận đã nhận tiền?',
-      description: `Chỉ xác nhận khi tài khoản của bạn đã nhận đủ ${dong(payment.totalAmount)}.`,
+      description: `Chỉ xác nhận khi bạn đã nhận đủ ${dong(payment.totalAmount)}${payment.paymentMethod === 'CASH' ? ' bằng tiền mặt' : ' vào tài khoản'}.`,
       confirmLabel: 'Đã nhận đủ',
       tone: 'warning',
     });
     if (ok && isAlive())
       perform(async () => {
         await assertSameReview(payment, paymentRequestService.getPaymentRequest);
-        await paymentRequestService.confirmReceipt(payment.id);
-      });
+        await paymentRequestService.confirmReceipt(payment.id, payment.payerReportedAt);
+      }, true);
   }
 
   const reject = () =>
     perform(async () => {
       await assertSameReview(payment, paymentRequestService.getPaymentRequest);
       // As web: the reason is sent as typed.
-      await paymentRequestService.rejectReceipt(payment.id, { reason });
-    });
+      await paymentRequestService.rejectReceipt(payment.id, { reason }, payment.payerReportedAt);
+    }, true);
 
   const confirmedAt = payment.payeeConfirmedAt || payment.confirmedAt;
   return (
     <View className="gap-3 rounded-2xl border border-border bg-surface p-4">
       <View className="gap-2">
         <Badge tone={status.tone}>{status.label}</Badge>
+        <PaymentMethodSummary payment={payment} />
         <Text accessibilityRole="header" className="text-base font-bold text-foreground">
           {state.title}
         </Text>
       </View>
       <InfoRow
         label="Số tiền"
-        value={`${dong(payment.totalAmount)}${payment.status === 'OVERDUE' ? ' · Đã quá hạn nhưng vẫn phải thanh toán' : ''}`}
+        value={`${dong(payment.totalAmount)}${!payment.paymentBlocked && payment.status === 'OVERDUE' ? ' · Đã quá hạn nhưng vẫn phải thanh toán' : ''}`}
         strong
       />
       {payment.status === 'CONFIRMED' ? (
@@ -148,42 +150,46 @@ export default function SettlementPaymentPanel({
       ) : null}
       <Accordion
         key={String(state.detailsOpen)}
-        title="Thông tin chuyển khoản & chứng từ"
+        title="Thông tin thanh toán & chứng từ"
         defaultOpen={state.detailsOpen}>
         <View className="gap-3">
-          {payment.status !== 'CONFIRMED' ? (
+          {!payment.paymentBlocked && payment.status !== 'CONFIRMED' ? (
             <Text className="text-sm leading-6 text-muted-foreground">
               Hạn thanh toán: {payment.dueAt ? vnDateTime(payment.dueAt) : '—'}. Bên nhận cần kiểm
-              tra tài khoản và xác nhận nhận tiền.
+              tra số tiền thực nhận trước khi xác nhận.
             </Text>
           ) : null}
-          <Text selectable className="text-sm leading-6 text-foreground">
-            {bank?.bankName} · STK: <Text className="font-bold">{bank?.accountNumber}</Text> ·{' '}
-            {bank?.accountHolderName}
-          </Text>
-          <Text selectable className="text-sm leading-6 text-foreground">
-            Nội dung chuyển khoản: <Text className="font-bold">{payment.transferReference}</Text>
-          </Text>
-          {state.canTransfer && payment.qrImageUrl ? (
-            <Image
-              source={{ uri: payment.qrImageUrl }}
-              accessible
-              accessibilityLabel="QR quyết toán"
-              resizeMode="contain"
-              className="h-[180px] w-[180px] self-center rounded-xl border border-border bg-muted"
-            />
-          ) : null}
-          {state.canTransfer ? (
-            <ProofField
-              label="Chứng từ quyết toán"
-              sizeMessage={SETTLEMENT_PROOF_INVALID}
-              payment={payment}
-              proof={proof}
-              onProof={setProof}
-              busy={busy}
-              onSend={report}
-            />
-          ) : null}
+          <ManualPayment payment={payment} busy={busy} onRecord={(task) => perform(task, true)}>
+            {bank ? (
+              <Text selectable className="text-sm leading-6 text-foreground">
+                {bank?.bankName} · STK: <Text className="font-bold">{bank?.accountNumber}</Text> ·{' '}
+                {bank?.accountHolderName}
+              </Text>
+            ) : null}
+            <Text selectable className="text-sm leading-6 text-foreground">
+              Nội dung chuyển khoản: <Text className="font-bold">{payment.transferReference}</Text>
+            </Text>
+            {state.canTransfer && payment.qrImageUrl ? (
+              <Image
+                source={{ uri: payment.qrImageUrl }}
+                accessible
+                accessibilityLabel="QR quyết toán"
+                resizeMode="contain"
+                className="h-[180px] w-[180px] self-center rounded-xl border border-border bg-muted"
+              />
+            ) : null}
+            {state.canTransfer ? (
+              <ProofField
+                label="Chứng từ quyết toán"
+                sizeMessage={SETTLEMENT_PROOF_INVALID}
+                payment={payment}
+                proof={proof}
+                onProof={setProof}
+                busy={busy}
+                onSend={report}
+              />
+            ) : null}
+          </ManualPayment>
           <StorageLinks
             ids={payment.evidences?.map((evidence) => evidence.storageObjectId)}
             label="Xem chứng từ"
@@ -202,11 +208,15 @@ export default function SettlementPaymentPanel({
                 value={reason}
                 onChangeText={(text) => setDraft({ stamp, text })}
                 disabled={busy}
-                accessibilityLabel="Lý do từ chối chứng từ"
+                accessibilityLabel={
+                  payment.paymentMethod === 'CASH'
+                    ? 'Lý do chưa nhận đủ tiền'
+                    : 'Lý do từ chối chứng từ'
+                }
                 placeholder="Lý do chưa chấp nhận (từ 10 ký tự)"
               />
               <ActionButton
-                label="Không chấp nhận chứng từ"
+                label="Chưa nhận đủ tiền"
                 variant="danger"
                 disabled={busy || reason.trim().length < 10}
                 onClick={reject}
@@ -215,7 +225,7 @@ export default function SettlementPaymentPanel({
           ) : null}
           {payment.rejectedReason ? (
             <Text className="text-sm leading-6 text-danger">
-              Lý do không chấp nhận chứng từ: {payment.rejectedReason}
+              Lý do chưa xác nhận: {payment.rejectedReason}
             </Text>
           ) : null}
         </View>
@@ -256,6 +266,7 @@ export function DepositAdjustmentPayments({
   useVisiblePoll(refresh, 30_000);
   useNotificationChangeSync(
     (event) =>
+      (event.type === 'complaint-changed' && rows.some((p) => p.rentalRequestId === event.requestId)) ||
       event.type === 'payment-changed' ||
       (event.type === 'agreement-changed' &&
         (!event.agreementId || event.agreementId === contractId)),

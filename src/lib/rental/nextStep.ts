@@ -144,8 +144,8 @@ function closureStep({ role, contract, lifecycle }: StepInput): NextStep | null 
           )
         : turn(
             landlord,
-            { title: 'Chuyển khoản hoàn cọc cho người thuê', link, cta: 'Mở hồ sơ hoàn cọc' },
-            'Chờ chủ nhà chuyển khoản hoàn cọc'
+            { title: 'Hoàn cọc cho người thuê', link, cta: 'Mở hồ sơ hoàn cọc' },
+            'Chờ chủ nhà hoàn cọc'
           );
     case 'BALANCE_PENDING':
       return reported
@@ -193,7 +193,7 @@ function invoiceStep({ role, lifecycle }: StepInput): NextStep | null {
     if (reported.length)
       return {
         title: `Xác nhận đã nhận tiền hóa đơn ${label(reported)}`,
-        hint: 'Chỉ xác nhận khi tiền đã vào tài khoản.',
+        hint: 'Chỉ xác nhận khi bạn đã nhận đủ tiền.',
         mine: true,
         tone: 'info',
         link: linkTo(reported),

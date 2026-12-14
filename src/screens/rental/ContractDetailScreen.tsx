@@ -33,6 +33,7 @@ import ContractHandoverSection from '@/components/rental/contract/ContractHandov
 import ContractHeader, { DraftActionBar } from '@/components/rental/contract/ContractHeader';
 import ContractInitialPaymentSection from '@/components/rental/contract/ContractInitialPaymentSection';
 import ContractLeaseSection from '@/components/rental/contract/ContractLeaseSection';
+import ContractManagementPanel from '@/components/rental/contract/ContractManagementPanel';
 import ContractMissingFieldsNotice from '@/components/rental/contract/ContractMissingFieldsNotice';
 import ContractPage from '@/components/rental/contract/ContractPage';
 import ContractPartiesSection from '@/components/rental/contract/ContractPartiesSection';
@@ -810,13 +811,24 @@ function Detail({
 
   const panels = {
     overview: (
-      <OverviewTab
-        role={role}
-        cards={summary.cards}
-        showInvoices={afterEffective}
-        timeline={isChild ? undefined : leaseTimeline(contract, depositSigned)}
-        onboardingSummary={preActive ? onboardingPanel(['summary']) : undefined}
-      />
+      <>
+        <OverviewTab
+          role={role}
+          cards={summary.cards}
+          showInvoices={afterEffective}
+          timeline={isChild ? undefined : leaseTimeline(contract, depositSigned)}
+          onboardingSummary={preActive ? onboardingPanel(['summary']) : undefined}
+        />
+        {afterEffective && (isLandlord || isTenant) ? (
+          <ContractManagementPanel
+            contractId={contractId}
+            isLandlord={isLandlord}
+            syncTick={syncTick}
+            onUpdated={afterUpdate}
+            onNavigate={navigate}
+          />
+        ) : null}
+      </>
     ),
     sign: (
       <>

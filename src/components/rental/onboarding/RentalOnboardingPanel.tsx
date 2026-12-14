@@ -28,6 +28,7 @@ import {
 import type { RentalNavigate } from '@/lib/rental-nav/routes';
 import { useRentalRequestSync } from '@/lib/rental-sync/hooks';
 import paymentService from '@/services/rental/payment-request.service';
+import { assertSameReview } from '@/components/rental/billing/logic';
 import {
   rentalOnboardingService as service,
   type RentalOnboarding,
@@ -193,30 +194,42 @@ function RentalOnboardingPanelBody({
       if (
         await confirm({
           title: 'Xác nhận đã nhận đủ tiền?',
-          description: `Bạn xác nhận đã nhận đủ ${money(p.totalAmount)} vào tài khoản. Báo chuyển chưa có nghĩa đã nhận tiền.`,
+          description: `Chỉ xác nhận khi bạn đã thực nhận đủ ${money(p.totalAmount)} ${p.paymentMethod === 'CASH' ? 'tiền mặt' : 'vào tài khoản'}.`,
           confirmLabel: 'Đã nhận đủ tiền',
         })
       )
-        void action(() => paymentService.confirmReceipt(p.id));
+        void action(async () => {
+          await assertSameReview(p, paymentService.getPaymentRequest);
+          await paymentService.confirmReceipt(p.id, p.payerReportedAt);
+        });
     } else if (kind === 'reject') {
       const note = await askReason({
-        title: 'Chưa nhận đủ tiền / từ chối chứng từ',
+        title: 'Chưa nhận đủ tiền',
         label: 'Lý do',
         minLength: 1,
         tone: 'warning',
         confirmLabel: 'Gửi lý do',
         description: 'Bên chuyển tiền sẽ nhận được lý do này.',
       });
-      if (note) void action(() => paymentService.rejectReceipt(p.id, { reason: note }));
-    } else if (kind === 'reviewOk') {
+      if (note)
+        void action(async () => {
+          await assertSameReview(p, paymentService.getPaymentRequest);
+          await paymentService.rejectReceipt(p.id, { reason: note }, p.payerReportedAt);
+        });
+    } else if (kind === 'reviewCash' || kind === 'reviewTransfer') {
+      const cash = kind === 'reviewCash';
       const note = await askReason({
-        title: 'Xác nhận đã nhận đủ tiền',
-        label: 'Ghi chú đối soát',
+        title: cash ? 'Xác nhận nhận đủ tiền mặt' : 'Xác nhận nhận đủ qua chuyển khoản',
+        label: 'Ghi chú giao nhận',
         minLength: 10,
         confirmLabel: 'Xác nhận đã nhận đủ',
-        description: 'Ghi rõ bạn đã đối chiếu tài khoản và thực nhận đủ tiền.',
+        description: `Chỉ xác nhận khi đã nhận đủ ${money(p.totalAmount)}. Phương thức này sẽ được ghi trên biên nhận.`,
       });
-      if (note) void action(() => service.review(rentalRequestId, p.id, true, note));
+      if (note)
+        void action(async () => {
+          await assertSameReview(p, paymentService.getPaymentRequest);
+          await service.review(rentalRequestId, p.id, true, note, cash ? 'CASH' : 'BANK_TRANSFER');
+        });
     } else if (kind === 'reviewReopen') {
       const note = await askReason({
         title: 'Chưa nhận tiền, mở lại thanh toán',
@@ -259,8 +272,8 @@ function RentalOnboardingPanelBody({
       tone: depositForfeit ? 'danger' : 'warning',
       confirmLabel: depositForfeit ? 'Đồng ý hủy (giữ cọc)' : 'Đồng ý hủy, hoàn tiền',
       description: depositForfeit
-        ? 'Hợp đồng cọc đã đủ chữ ký: tiền cọc không được hoàn, bạn giữ khoản cọc. Chỉ hoàn tiền thuê tháng đầu nếu đã nhận (bạn chuyển khoản hoàn, người thuê xác nhận).'
-        : 'Bạn có nghĩa vụ hoàn toàn bộ khoản đã xác nhận: chuyển khoản hoàn và chờ người thuê xác nhận đã nhận.',
+        ? 'Hợp đồng cọc đã đủ chữ ký: tiền cọc không được hoàn, bạn giữ khoản cọc. Chỉ hoàn tiền thuê tháng đầu nếu đã nhận (bạn hoàn tiền, người thuê xác nhận).'
+        : 'Bạn có nghĩa vụ hoàn toàn bộ khoản đã xác nhận và chờ người thuê xác nhận đã nhận.',
     });
     if (ok) void action(() => service.decideCancel(rentalRequestId, true));
   }
@@ -461,7 +474,7 @@ function RentalOnboardingPanelBody({
                   steps={steps}
                   caption={
                     view.stage === 'AWAITING_DEPOSIT' && view.holdMinutes
-                      ? `Giữ phòng ${view.holdMinutes} phút kể từ khi chủ nhà chấp thuận; cần báo chuyển khoản trước hạn ghi trên khoản thanh toán.`
+                      ? `Giữ phòng ${view.holdMinutes} phút kể từ khi chủ nhà chấp thuận. Cần báo thanh toán trước hạn ghi trên khoản thanh toán.`
                       : undefined
                   }
                 />
@@ -485,6 +498,7 @@ function RentalOnboardingPanelBody({
                     view={view}
                     isOwner={!!isOwner}
                     busy={busy}
+                    onRecord={action}
                     onAction={(kind, pay, evidence) => void onPaymentAction(kind, pay, evidence)}
                   />
                 ))
@@ -566,8 +580,8 @@ function RentalOnboardingPanelBody({
                   <Text className={body}>{view.cancellationReason}</Text>
                   {isOwner && unreconciled ? (
                     <ToneBox tone="warning" alert>
-                      Người thuê đã báo chuyển khoản nhưng bạn chưa xác nhận hoặc từ chối chứng từ.
-                      Hãy xử lý chứng từ ở tab Thanh toán trước khi đồng ý hủy.
+                      Người thuê đã báo thanh toán. Hãy xác nhận hoặc từ chối ở tab Thanh toán trước
+                      khi đồng ý hủy.
                     </ToneBox>
                   ) : null}
                   {isOwner ? (

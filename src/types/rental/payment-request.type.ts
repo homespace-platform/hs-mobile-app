@@ -19,6 +19,15 @@ export type PaymentType =
 
 export type PaymentDirection = 'TENANT_TO_LANDLORD' | 'LANDLORD_TO_TENANT';
 
+export type RentalPaymentMethod = 'CASH' | 'BANK_TRANSFER';
+
+export interface CashReport {
+  expectedAmount: number;
+  handedAt: string;
+  proofStorageId?: string;
+  note?: string;
+}
+
 export interface BankAccountSnapshot {
   bankBin: string;
   bankCode: string;
@@ -71,6 +80,12 @@ export interface PaymentRequest {
   type: PaymentType;
   direction: PaymentDirection;
   status: PaymentStatus;
+  paymentMethod?: RentalPaymentMethod;
+  handedAt?: string;
+  note?: string;
+  canReportCash?: boolean;
+  canConfirmDirect?: boolean;
+  paymentBlocked?: boolean;
   currency: string;
   totalAmount: number;
   transferReference: string;

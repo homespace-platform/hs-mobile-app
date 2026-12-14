@@ -74,7 +74,13 @@ export const complaintService = {
   },
   async open(
     rentalId: string,
-    payload: { category: ComplaintCategory; reason: string; evidenceIds: string[]; urgent: boolean }
+    payload: {
+      category: ComplaintCategory;
+      paymentId?: string;
+      reason: string;
+      evidenceIds: string[];
+      urgent: boolean;
+    }
   ) {
     return (
       await axiosClient.post<ApiResponse<ComplaintCase>>(

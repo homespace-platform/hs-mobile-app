@@ -184,10 +184,10 @@ function Receipts({
       <PolicyNotice
         tone="neutral"
         title="Lịch sử thanh toán"
-        summary="Mỗi khoản tiền đã được bên nhận xác nhận có một phiếu riêng.">
+        summary="Mỗi khoản đã xác nhận có một phiếu riêng.">
         <Muted>
-          Mỗi khoản tiền đã được bên nhận xác nhận có một phiếu riêng. Dữ liệu trên phiếu được giữ
-          nguyên để đối chiếu.
+          Phiếu ghi rõ phương thức thanh toán bằng tiền mặt hoặc chuyển khoản. Dữ liệu trên phiếu
+          được giữ nguyên để đối chiếu.
         </Muted>
       </PolicyNotice>
       {contractId ? (
@@ -219,10 +219,10 @@ function Receipts({
           <PolicyNotice
             tone="neutral"
             title="Chưa có chứng từ thanh toán"
-            summary="Phiếu được tạo sau khi bên nhận xác nhận đã nhận đủ tiền.">
+            summary="Phiếu chỉ được tạo khi khoản thanh toán được xác nhận.">
             <Muted>
-              Phiếu được tạo sau khi bên nhận xác nhận đã nhận đủ tiền. Báo chuyển khoản chưa tạo
-              phiếu.
+              Báo đã giao tiền mặt hoặc chuyển khoản chưa tạo phiếu. Tiền mặt không có bằng chứng
+              cần bên nhận xác nhận.
             </Muted>
           </PolicyNotice>
         </View>
@@ -233,7 +233,7 @@ function Receipts({
               key={row.id}
               icon={row.kind === 'REFUND' ? 'return-up-back-outline' : 'document-text-outline'}
               title={row.title}
-              subtitle={receiptSubtitle({ ...row, day: vnDate(row.issuedAt) })}
+              subtitle={`${row.paymentMethod === 'CASH' ? 'Tiền mặt · ' : 'Chuyển khoản · '}${receiptSubtitle({ ...row, day: vnDate(row.issuedAt) })}`}
               amount={receiptMoney(row)}
               status={<Badge tone="success">Đã xác nhận</Badge>}
               pdfStatus={row.pdfStatus}
@@ -285,8 +285,16 @@ function ReceiptDetail({
         {receipt.contractNumber ? <Muted>Hợp đồng: {receipt.contractNumber}</Muted> : null}
         {receipt.periodLabel ? <Muted>Kỳ: {receipt.periodLabel}</Muted> : null}
         <Text selectable className="text-sm leading-6 text-muted-foreground">
-          Nội dung CK:{' '}
-          <Text className="font-mono font-bold text-foreground">{receipt.transferReference}</Text>
+          {receipt.paymentMethod === 'CASH' ? (
+            'Tiền mặt'
+          ) : (
+            <>
+              Chuyển khoản ·{' '}
+              <Text className="font-mono font-bold text-foreground">
+                {receipt.transferReference}
+              </Text>
+            </>
+          )}
         </Text>
         <View className="mt-2 border-t border-border pt-3">
           {receipt.pdfStatus === 'READY' ? (

@@ -181,6 +181,13 @@ test('picker results get a trustworthy MIME type and name', () => {
   );
   assert.equal(file({ mimeType: 'image/jpg' }).contentType, 'image/jpeg');
   assert.equal(file({ fileName: 'Bill.PDF', mimeType: '' }).contentType, 'application/pdf');
+  for (const mimeType of [null, 'application/octet-stream']) {
+    const video = file({ uri: 'content://x/42', fileName: 'TraTien.MP4', mimeType, sizeBytes: 10 });
+    assert.equal(video.contentType, 'video/mp4');
+    assert.equal(ui.fileSelectionError([video], 0, { types: ['video/mp4'], maxCount: 1, maxBytes: 10 }, 'bad'), null);
+    assert.equal(ui.fileSelectionError([video], 0, { types: ['image/jpeg'], maxCount: 1, maxBytes: 10 }, 'bad'), 'bad');
+  }
+  assert.equal(file({ fileName: 'receipt.mp4', mimeType: 'text/plain' }).contentType, 'text/plain');
   assert.equal(file({ uri: 'file:///c/H%C3%B3a.png' }).fileName, 'Hóa.png');
   assert.equal(file({ uri: 'content://x/42' }).contentType, 'application/octet-stream');
 });

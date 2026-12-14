@@ -186,6 +186,8 @@ function Section({
   }, [refresh]);
   useNotificationChangeSync(
     (event) =>
+      (event.type === 'complaint-changed' && event.requestId === rentalRequestId) ||
+      (event.type === 'payment-changed' && payments.some((p) => p.id === event.paymentId)) ||
       (event.type === 'invoice-changed' &&
         (!event.contractId || event.contractId === contractId)) ||
       (event.type === 'agreement-changed' &&
@@ -319,7 +321,7 @@ function Section({
     if (lock.held) return;
     const ok = await confirm({
       title: 'Xác nhận đã nhận tiền?',
-      description: `Chỉ xác nhận khi tài khoản của bạn đã nhận đủ ${money(payment.totalAmount)} cho khoản chuyển này.`,
+      description: `Chỉ xác nhận khi bạn đã nhận đủ ${money(payment.totalAmount)}${payment.paymentMethod === 'CASH' ? ' bằng tiền mặt' : ' vào tài khoản'}.`,
       confirmLabel: 'Đã nhận đủ',
       tone: 'warning',
     });
@@ -328,7 +330,7 @@ function Section({
       payment.id,
       async () => {
         await assertSameReview(payment, paymentRequestService.getPaymentRequest);
-        await paymentRequestService.confirmReceipt(payment.id);
+        await paymentRequestService.confirmReceipt(payment.id, payment.payerReportedAt);
       },
       'Đã xác nhận thanh toán.'
     );
@@ -337,8 +339,8 @@ function Section({
   async function rejectReceipt(payment: PaymentRequest) {
     if (lock.held) return;
     const reason = await askReason({
-      title: 'Không chấp nhận chứng từ?',
-      description: 'Người thuê sẽ thấy lý do này và có thể gửi lại chứng từ.',
+      title: 'Chưa nhận đủ tiền?',
+      description: 'Người thuê sẽ thấy lý do để kiểm tra và báo lại.',
       label: 'Lý do',
       minLength: 5,
       confirmLabel: 'Gửi lý do',
@@ -349,9 +351,9 @@ function Section({
       payment.id,
       async () => {
         await assertSameReview(payment, paymentRequestService.getPaymentRequest);
-        await paymentRequestService.rejectReceipt(payment.id, { reason });
+        await paymentRequestService.rejectReceipt(payment.id, { reason }, payment.payerReportedAt);
       },
-      'Đã gửi lý do không chấp nhận chứng từ.'
+      'Đã gửi lý do chưa xác nhận.'
     );
   }
 
@@ -424,6 +426,7 @@ function Section({
               proof={proofs[payment.id]}
               onProof={(proof) => setProofs((s) => ({ ...s, [payment.id]: proof }))}
               onReport={() => report(payment)}
+              onRecord={(task) => perform(payment.id, task, 'Đã cập nhật thanh toán.')}
               onConfirm={() => void confirmReceipt(payment)}
               onReject={() => void rejectReceipt(payment)}
             />
