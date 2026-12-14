@@ -1,4 +1,5 @@
 // Web components/complaint/ComplaintPanel.tsx. The web <dialog> is a ModalShell.
+import { useEvidencePreview } from '@/components/rental/shared/EvidencePreview';
 import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -33,7 +34,7 @@ import {
   type ComplaintCategory,
 } from '@/types/rental/complaint.type';
 
-import { ChoiceButton, openUrl } from '@/components/rental/onboarding/common';
+import { ChoiceButton } from '@/components/rental/onboarding/common';
 import {
   Checkbox,
   LinkButton,
@@ -330,28 +331,21 @@ function Panel({
     });
   }
 
-  // One session per record shown by the open sheet ('' when closed): a link answered after it ended
-  // is dropped, also when the same record has been opened again.
-  const viewing = modalOpen && !creating ? (current?.id ?? '') : '';
-  const session = useRef(0);
-  useEffect(() => {
-    session.current += 1;
-  }, [viewing]);
-
+  const { open: openEvidence, preview } = useEvidencePreview(
+    modalOpen && !creating ? (current?.id ?? '') : ''
+  );
   const openProof: OpenProof = (id, label, document) => {
     // The signed final PDF is checked against the stored document before it is shown.
-    if (document?.purpose === 'SIGNED_FINAL') {
-      setPdf({ title: label, document });
+    const source =
+      document ??
+      current?.sources
+        ?.flatMap((row) => row.documents ?? [])
+        .find((doc) => doc.storageObjectId === id);
+    if (source?.purpose === 'SIGNED_FINAL') {
+      setPdf({ title: label, document: source });
       return;
     }
-    const asked = session.current;
-    const wanted = () => isAlive() && session.current === asked;
-    void storageService
-      .getViewUrl(id)
-      .then((url) => (wanted() ? openUrl(url) : undefined))
-      .catch((cause) => {
-        if (wanted()) toast.error(getApiErrorMessage(cause, PROOF_FAILED));
-      });
+    openEvidence(id);
   };
 
   const openCount = scoped.filter((c) => c.status !== 'RESOLVED').length;
@@ -415,8 +409,8 @@ function Panel({
                 title="Hướng dẫn khiếu nại & hỗ trợ"
                 summary="Gửi thông tin, đính kèm chứng cứ và chuyển HomeSpace khi cần.">
                 <Notice>
-                  Gửi thông tin, đính kèm chứng cứ và chuyển HomeSpace khi cần. Thay đổi hợp đồng hoặc
-                  xử lý tiền thực hiện ở chức năng tương ứng.
+                  Gửi thông tin, đính kèm chứng cứ và chuyển HomeSpace khi cần. Thay đổi hợp đồng
+                  hoặc xử lý tiền thực hiện ở chức năng tương ứng.
                 </Notice>
               </PolicyNotice>
             )}
@@ -673,6 +667,7 @@ function Panel({
               </Text>
             ) : null}
           </View>
+          {preview}
           {pdf ? (
             // Inside the sheet (iOS). The viewer owns the downloaded file and deletes it on close.
             <PdfViewerModal
@@ -774,8 +769,8 @@ function CaseSummary({
       {complaint.outcome === 'LANDLORD_FAVORED' || complaint.outcome === 'TENANT_FAVORED' ? (
         <Body>
           Kết luận có lợi cho {complaint.outcome === 'LANDLORD_FAVORED' ? 'chủ nhà' : 'người thuê'}.
-          Bên thắng có 7 ngày từ khi có kết luận để lựa chọn trong mục Quản lý hợp đồng.
-          Nếu hết hạn mà chưa chọn, hợp đồng tiếp tục.
+          Bên thắng có 7 ngày từ khi có kết luận để lựa chọn trong mục Quản lý hợp đồng. Nếu hết hạn
+          mà chưa chọn, hợp đồng tiếp tục.
         </Body>
       ) : null}
       <Body muted>

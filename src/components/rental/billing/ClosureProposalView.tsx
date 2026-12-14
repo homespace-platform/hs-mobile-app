@@ -17,7 +17,7 @@ import { Checkbox, StorageLinks, TextArea, useToast } from './common';
 import { acceptBlocked, CLOSURE_FILE_RULE, proposalKey, uploadAll } from './logic';
 
 const EvidenceLinks = ({ ids }: { ids?: string[] }) => (
-  <StorageLinks ids={ids} label="Xem minh chứng" suffix=" ↗" fallback="Không mở được minh chứng." />
+  <StorageLinks ids={ids} label="Xem minh chứng" />
 );
 
 const Body = ({ children }: { children: React.ReactNode }) => (

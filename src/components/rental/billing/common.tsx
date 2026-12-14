@@ -1,4 +1,5 @@
 // Small device pieces shared by the billing components.
+import { useEvidencePreview } from '@/components/rental/shared/EvidencePreview';
 import {
   useCallback,
   useEffect,
@@ -12,9 +13,6 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import ActionButton from '@/components/rental/shared/ActionButton';
 import EvidencePicker from '@/components/rental/shared/EvidencePicker';
 import Icon from '@/components/Icon';
-import { openUrl, useToast } from '@/components/rental/onboarding/common';
-import { getApiErrorMessage } from '@/lib/rental/apiError';
-import storageService from '@/services/rental/storage.service';
 import type { PaymentRequest } from '@/types/rental/payment-request.type';
 
 import { bindProof, createActionLock, PROOF_STALE, proofFor, type BoundProof } from './logic';
@@ -37,27 +35,6 @@ export function useAlive() {
 export function useActionLock() {
   const [lock] = useState(createActionLock);
   return lock;
-}
-
-/**
- * Web `window.open(viewUrl)` for a private storage object. The browser is not opened when the answer
- * comes after the link's screen was left or `isCurrent` turned false.
- */
-export function useOpenStorage() {
-  const toast = useToast();
-  const isAlive = useAlive();
-  return useCallback(
-    async (storageId: string, fallback: string, isCurrent: () => boolean) => {
-      const wanted = () => isAlive() && isCurrent();
-      try {
-        const url = await storageService.getViewUrl(storageId);
-        if (wanted()) await openUrl(url);
-      } catch (error) {
-        if (wanted()) toast.error(getApiErrorMessage(error, fallback));
-      }
-    },
-    [toast, isAlive]
-  );
 }
 
 /** A text-like link button, 44pt tall. */
@@ -87,31 +64,14 @@ export function LinkButton({
 }
 
 /** Numbered "view this file" buttons: "Xem chứng từ 1", "Xem chứng cứ 2"… */
-export function StorageLinks({
-  ids,
-  label,
-  fallback,
-  suffix = '',
-}: {
-  ids?: string[];
-  label: string;
-  fallback: string;
-  suffix?: string;
-}) {
-  const open = useOpenStorage();
-  const shown = useRef(ids);
-  useEffect(() => {
-    shown.current = ids;
-  });
+export function StorageLinks({ ids, label }: { ids?: string[]; label: string }) {
+  const { open, preview } = useEvidencePreview(ids?.join(','));
   if (!ids?.length) return null;
   return (
     <View className="flex-row flex-wrap gap-x-4">
+      {preview}
       {ids.map((id, index) => (
-        <LinkButton
-          key={`${id}:${index}`}
-          label={`${label} ${index + 1}${suffix}`}
-          onPress={() => void open(id, fallback, () => !!shown.current?.includes(id))}
-        />
+        <LinkButton key={id} label={label + ' ' + (index + 1)} onPress={() => open(id)} />
       ))}
     </View>
   );

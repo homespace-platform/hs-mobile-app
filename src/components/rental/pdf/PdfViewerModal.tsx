@@ -65,7 +65,7 @@ function nativeSource(uri: string) {
   }
 }
 
-function Viewer({
+export function PdfViewerContent({
   onClose,
   title,
   documentType,
@@ -236,7 +236,7 @@ export default function PdfViewerModal(props: PdfViewerModalProps) {
   return (
     <Modal visible={props.isOpen} animationType="slide" onRequestClose={props.onClose}>
       {props.isOpen ? (
-        <Viewer
+        <PdfViewerContent
           key={props.documentKey ?? (typeof props.source === 'string' ? props.source : 'loader')}
           {...props}
         />

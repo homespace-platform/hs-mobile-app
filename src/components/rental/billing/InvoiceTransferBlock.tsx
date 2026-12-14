@@ -93,7 +93,6 @@ export default function InvoiceTransferBlock({
           <StorageLinks
             ids={evidences.map((evidence) => evidence.storageObjectId)}
             label="Xem chứng từ"
-            fallback="Không thể mở chứng từ."
           />
         </View>
       ) : null}

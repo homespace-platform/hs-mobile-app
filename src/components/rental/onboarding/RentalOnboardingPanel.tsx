@@ -1,4 +1,5 @@
 // Web: components/rental-request/RentalOnboardingPanel.tsx.
+import { useEvidencePreview } from '@/components/rental/shared/EvidencePreview';
 import { receiptCheck } from '@/components/rental/shared/TransactionSafetyNotice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -34,10 +35,9 @@ import {
   rentalOnboardingService as service,
   type RentalOnboarding,
 } from '@/services/rental/rental-onboarding.service';
-import storageService from '@/services/rental/storage.service';
 import type { PaymentRequest } from '@/types/rental/payment-request.type';
 
-import { openUrl, ToneBox, useToast } from './common';
+import { ToneBox, useToast } from './common';
 import DepositAgreementPanel from './DepositAgreementPanel';
 import {
   confirmStartChange,
@@ -115,6 +115,7 @@ function RentalOnboardingPanelBody({
   const actionLock = useRef(false);
   const [paymentId, setPaymentId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const { open: proof, preview } = useEvidencePreview();
   const { confirm, askReason } = useActionDialog();
   const isOwner = view ? view.askerRole === 'LANDLORD' : isLandlord;
   const has = (part: PanelSection) => !sections || sections.includes(part);
@@ -176,13 +177,6 @@ function RentalOnboardingPanelBody({
       notify: toast,
     });
 
-  async function proof(storageObjectId: string) {
-    try {
-      await openUrl(await storageService.getPaymentProofViewUrl(storageObjectId));
-    } catch {
-      toast.error('Không mở được chứng từ.');
-    }
-  }
 
   async function onPaymentAction(
     kind: PaymentCardAction,
@@ -350,6 +344,7 @@ function RentalOnboardingPanelBody({
 
   const content = (
     <View className="gap-4">
+      {preview}
       {!sections ? (
         <View className="flex-row flex-wrap items-center justify-between gap-2">
           <Text accessibilityRole="header" className="text-lg font-bold text-foreground">

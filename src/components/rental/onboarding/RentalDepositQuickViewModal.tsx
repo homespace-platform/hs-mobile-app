@@ -1,4 +1,5 @@
 // Web: components/rental-request/RentalDepositQuickViewModal.tsx (landlord quick view and list strip).
+import { useEvidencePreview } from '@/components/rental/shared/EvidencePreview';
 import { receiptCheck } from '@/components/rental/shared/TransactionSafetyNotice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -33,11 +34,10 @@ import {
   rentalOnboardingService,
   type RentalOnboarding,
 } from '@/services/rental/rental-onboarding.service';
-import storageService from '@/services/rental/storage.service';
 import type { PaymentRequest } from '@/types/rental/payment-request.type';
 import type { RentalRequestResponse } from '@/types/rental/rental-request.type';
 
-import { ChoiceButton, myUserId, openUrl, ToneBox, useToast } from './common';
+import { ChoiceButton, myUserId, ToneBox, useToast } from './common';
 import { loadQuickView } from './logic';
 
 /** List-card strip for the landlord when a transfer waits for confirmation. */
@@ -222,6 +222,7 @@ function QuickViewBody({
 }: RentalDepositQuickViewModalProps) {
   const toast = useToast();
   const { confirm, askReason } = useActionDialog();
+  const { open: proof, preview } = useEvidencePreview();
   const alive = useRef(false);
   const sequence = useRef(0);
   const actionLock = useRef(false);
@@ -372,13 +373,6 @@ function QuickViewBody({
     }
   }
 
-  async function proof(storageId: string) {
-    try {
-      await openUrl(await storageService.getPaymentProofViewUrl(storageId));
-    } catch {
-      toast.error('Không mở được chứng từ hoặc bạn không có quyền truy cập.');
-    }
-  }
 
   return (
     <ModalShell
@@ -405,6 +399,7 @@ function QuickViewBody({
         </>
       }>
       <View className="gap-4">
+        {preview}
         <Text className="text-base font-bold text-foreground">{request.listingTitle}</Text>
         {error ? (
           <ToneBox tone="warning" alert>

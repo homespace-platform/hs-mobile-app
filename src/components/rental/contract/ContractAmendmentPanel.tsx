@@ -7,7 +7,7 @@ import { randomUUID } from 'expo-crypto';
 
 import { useDiscardDroppedFiles } from '@/components/rental/shared/useDiscardDroppedFiles';
 import Icon from '@/components/Icon';
-import { useOpenStorage } from '@/components/rental/billing/common';
+import { StorageLinks } from '@/components/rental/billing/common';
 import { Checkbox, useToast } from '@/components/rental/onboarding/common';
 import Accordion from '@/components/rental/shared/Accordion';
 import { useActionDialog } from '@/components/rental/shared/ActionDialog';
@@ -140,36 +140,7 @@ function Area({
 }
 
 function Evidence({ ids }: { ids: string[] }) {
-  // Closing the dialog or leaving unmounts this list, so a late answer is dropped.
-  const openStorage = useOpenStorage();
-  const opening = useRef(false);
-  const shown = useRef(ids);
-  useEffect(() => {
-    shown.current = ids;
-  });
-  const open = async (id: string) => {
-    if (opening.current) return;
-    opening.current = true;
-    try {
-      await openStorage(id, 'Không mở được minh chứng.', () => shown.current.includes(id));
-    } finally {
-      opening.current = false;
-    }
-  };
-  if (!ids.length) return null;
-  return (
-    <View className="flex-row flex-wrap gap-x-4">
-      {ids.map((id, i) => (
-        <Pressable
-          key={id}
-          onPress={() => void open(id)}
-          accessibilityRole="link"
-          className="min-h-11 justify-center">
-          <Text className="text-sm text-primary underline">Minh chứng {i + 1} ↗</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
+  return <StorageLinks ids={ids} label="Minh chứng" />;
 }
 
 function Banner({ children }: { children: string }) {

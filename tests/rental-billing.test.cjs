@@ -1149,7 +1149,6 @@ test('web strings of the ported files are all present on mobile', () => {
     'ContractLifecyclePanel.tsx: Gia hạn thời gian thuê & quyết toán',
     // No PDF toolbar and no pop-up blocker on a phone.
     'PaymentReceiptActions.tsx: · Có thể in bằng thanh công cụ PDF.',
-    'ComplaintPanel.tsx: Vui lòng cho phép mở cửa sổ để xem chứng cứ.',
   ]);
 });
 
@@ -1191,34 +1190,38 @@ test('RD-12: nothing opens when the screen or the sheet session ended during the
     )
   );
 
-  // The same record opened again is a new session.
   const panel = source('components/rental/billing/ComplaintPanel.tsx');
-  assert.match(panel, /session\.current \+= 1;\s*\}, \[viewing\]\);/);
-  const start = panel.indexOf('const openProof: OpenProof');
-  const body = panel.slice(start, panel.indexOf('const openCount', start));
-  for (const [reopened, expected] of [
-    [false, ['u']],
-    [true, []],
-  ]) {
-    const opened = [];
-    const session = { current: 1 };
-    let answer;
-    const openProof = vm.runInNewContext(
-      transpile(`${body}
-openProof;`),
-      {
-        session,
-        isAlive: () => true,
-        storageService: { getViewUrl: () => new Promise((resolve) => (answer = resolve)) },
-        openUrl: (url) => void opened.push(url),
-        toast: { error: () => {} },
-      }
-    );
-    openProof('a', 'A');
-    if (reopened) session.current += 2;
-    answer('u');
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.deepEqual(opened, expected);
+  assert.match(panel, /useEvidencePreview\([\s\S]*?modalOpen && !creating/);
+  assert.doesNotMatch(panel, /openUrl|\.getViewUrl/);
+  const viewer = source('components/rental/shared/EvidencePreview.tsx');
+  assert.match(viewer, /selected.scope !== scope/);
+  const start = viewer.indexOf('  useEffect(() => {', viewer.indexOf('function EvidencePreview('));
+  const effect = transpile(viewer.slice(start, viewer.indexOf('  return (\n    <Modal', start)));
+  for (const closed of [false, true]) {
+    const displayed = [], removed = [];
+    let cleanup, finish, signal;
+    vm.runInNewContext(effect, {
+      id: 'proof', attempt: 0, AbortController,
+      useEffect: run => { cleanup = run(); },
+      extensions: new Map([['image/png', 'png']]),
+      storage: { previewEvidence: async (id, request) => {
+        signal = request;
+        return { type: 'image/png', size: 10 };
+      } },
+      fileSessionGuard: () => () => {},
+      blobToCacheFile: () => new Promise(resolve => { finish = resolve; }),
+      discardRentalFile: uri => removed.push(uri),
+      setFile: file => displayed.push(file.uri),
+      setFailed: () => assert.fail('unexpected preview error'),
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    if (closed) cleanup();
+    finish('file:///proof.png');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(displayed, closed ? [] : ['file:///proof.png']);
+    if (!closed) cleanup();
+    assert.equal(signal.aborted, true);
+    assert.deepEqual(removed, ['file:///proof.png']);
   }
 });
 

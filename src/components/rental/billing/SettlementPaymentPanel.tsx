@@ -196,7 +196,6 @@ export default function SettlementPaymentPanel({
           <StorageLinks
             ids={payment.evidences?.map((evidence) => evidence.storageObjectId)}
             label="Xem chứng từ"
-            fallback="Không mở được chứng từ."
           />
           {state.canReceive ? (
             <View className="gap-3">

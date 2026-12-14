@@ -365,8 +365,6 @@ function ClosureBody({
           <StorageLinks
             ids={disputed?.evidenceIds}
             label="Xem minh chứng"
-            suffix=" ↗"
-            fallback="Không mở được minh chứng."
           />
           <PolicyNotice
             tone="warning"

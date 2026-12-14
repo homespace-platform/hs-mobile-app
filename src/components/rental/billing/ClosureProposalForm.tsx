@@ -155,8 +155,6 @@ export default function ClosureProposalForm({
           <StorageLinks
             ids={row.evidenceIds}
             label="Xem minh chứng"
-            suffix=" ↗"
-            fallback="Không mở được minh chứng."
           />
           <EvidencePicker
             label="Minh chứng (không bắt buộc, tối đa 5 ảnh/PDF, 15 MB/tệp)"

@@ -126,8 +126,16 @@ const storageService = {
   async uploadClosureEvidence(file: LocalFile, contractId: string): Promise<string> {
     return uploadEvidence(file, 'CONTRACT_CLOSURE_EVIDENCE', contractId);
   },
-  async getPaymentProofViewUrl(storageId: string): Promise<string> {
-    return getStorageViewUrl(storageId);
+  async previewEvidence(storageId: string, signal: AbortSignal): Promise<Blob> {
+    const response = await axiosClient.get<Blob>(
+      `/api/v1/storage/${encodeURIComponent(storageId)}/preview`,
+      { responseType: 'blob', signal, timeout: 60000 }
+    );
+    // React Native Android's network Blob can lack a type even when the server sent one.
+    const blob = response.data;
+    const header = response.headers['content-type'];
+    const type = typeof header === 'string' && header.split(';')[0].trim().toLowerCase();
+    return type && type !== blob.type ? blob.slice(0, blob.size, type) : blob;
   },
   async uploadUserAvatar(file: LocalFile, userId: string): Promise<string> {
     return upload(file, {

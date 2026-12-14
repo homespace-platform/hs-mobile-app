@@ -1,6 +1,7 @@
 // Web: components/rental-request/RentalWorkflowPanel.tsx (cancellation and early exit).
+import { StorageLinks } from '@/components/rental/billing/common';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { AppState, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { useDiscardDroppedFiles } from '@/components/rental/shared/useDiscardDroppedFiles';
 import Accordion from '@/components/rental/shared/Accordion';
@@ -32,7 +33,7 @@ import {
   type WorkflowProposal,
 } from '@/types/rental/rental-workflow.type';
 
-import { Checkbox, ChoiceButton, openUrl, ToneBox, useToast } from './common';
+import { Checkbox, ChoiceButton, ToneBox, useToast } from './common';
 import {
   createCoalesced,
   performWorkflowAction,
@@ -126,30 +127,7 @@ function RentCalculation({ value: q }: { value: FinalRentCalculation }) {
 }
 
 function Evidence({ ids }: { ids?: string[] }) {
-  const toast = useToast();
-  async function open(id: string) {
-    try {
-      await openUrl(await storage.getViewUrl(id));
-    } catch (e) {
-      toast.error(getApiErrorMessage(e, 'Không mở được bằng chứng.'));
-    }
-  }
-  if (!ids?.length) return null;
-  return (
-    <View className="flex-row flex-wrap gap-x-4">
-      {ids.map((id, i) => (
-        <Pressable
-          key={id}
-          onPress={() => void open(id)}
-          accessibilityRole="link"
-          className="min-h-11 justify-center">
-          <Text className="text-sm font-semibold text-primary underline">
-            Xem bằng chứng {i + 1} ↗
-          </Text>
-        </Pressable>
-      ))}
-    </View>
-  );
+  return <StorageLinks ids={ids} label="Xem bằng chứng" />;
 }
 
 function ScopedWorkflowPanel({

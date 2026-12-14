@@ -119,7 +119,7 @@ function harness(side, options = {}) {
       if (config.timeout === 0) delete config.timeout;
       if (config.signal) config.signal = config.signal.aborted === false ? 'SIGNAL' : 'BAD';
       log.calls.push(plain({ method, url, data: data ?? null, config }));
-      return { data: await state.respond(method, url) };
+      return { data: await state.respond(method, url), headers: options.headers ?? {} };
     };
   const stubs = { '@/lib/axios-client': { __esModule: true, default: client } };
   const globals = {};
@@ -841,7 +841,7 @@ test('uploads send the same requests, type fallbacks, limits and error messages'
 
   const sides = pair({ respond });
   await sameAll(sides, 'storage', [
-    ['getPaymentProofViewUrl', 'st1'],
+    ['previewEvidence', 'st1'],
     ['getViewUrl', 'st1'],
   ]);
   const list = pair({ respond: () => ({ result: [{ id: 'o1' }] }) });
@@ -849,6 +849,23 @@ test('uploads send the same requests, type fallbacks, limits and error messages'
     ['listUserAvatars', 'u1'],
     ['listUserAvatars', 'u1', 2, 5],
   ]);
+});
+
+test('Android evidence restores the server MIME type without changing the bytes', async () => {
+  for (const type of ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'application/pdf']) {
+    const original = new Blob(['proof']);
+    const mobile = harness('mobile', {
+      respond: () => original,
+      headers: { 'content-type': type + '; charset=UTF-8' },
+    });
+    const storage = api(mobile.load('services/rental/storage.service'));
+    const file = await storage.previewEvidence('a/b', new AbortController().signal);
+    assert.equal(original.type, '');
+    assert.equal(file.type, type);
+    assert.equal(await file.text(), 'proof');
+    assert.equal(mobile.log.calls[0].url, '/api/v1/storage/a%2Fb/preview');
+    assert.equal(mobile.log.calls[0].config.signal, 'SIGNAL');
+  }
 });
 
 test('bank accounts keep the web requests and the once-per-session catalog', async () => {

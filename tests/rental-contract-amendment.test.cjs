@@ -975,7 +975,6 @@ requestRenewal();`,
 test('addendum evidence opens through the guarded billing opener', () => {
   const panel = read(path.join(SRC, 'components/rental/contract/ContractAmendmentPanel.tsx'));
   const evidence = cut(panel, 'function Evidence(', 'function Banner(');
-  assert.ok(evidence.includes('useOpenStorage()'));
-  assert.ok(evidence.includes('shown.current.includes(id)'));
+  assert.ok(evidence.includes('<StorageLinks ids={ids}'));
   assert.ok(!panel.includes('openUrl'));
 });
