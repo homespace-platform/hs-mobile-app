@@ -254,6 +254,15 @@ test('branch management uses branch CRUD and Vietmap endpoints', async () => {
   assert.equal(calls[5].args[1].params.text, 'Dương Quảng Hàm');
 });
 
+test('listing reports send only the reason to the selected listing', async () => {
+  const { client, calls } = mockApi();
+  const listing = load('services/listingApi.ts', { '@/lib/axios-client': client });
+  await listing.reportListing('id/1', 'Sai giá');
+  assert.equal(calls[0].method, 'post');
+  assert.equal(calls[0].args[0], '/api/v1/listings/id%2F1/reports');
+  assert.deepEqual({ ...calls[0].args[1] }, { reason: 'Sai giá' });
+});
+
 test('public search requires the current Vietmap city ID; favorites use server boolean', async () => {
   const { client, calls } = mockApi({ result: { isFavorite: false }, hasMore: false });
   const listing = load('services/listingApi.ts', { '@/lib/axios-client': client });

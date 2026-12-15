@@ -18,6 +18,7 @@ import { OwnListingCard, VisitorOwnerCard } from '@/components/listing-detail/Ow
 import MediaGallery from '@/components/listing-detail/MediaGallery';
 import NearbyPlaces from '@/components/listing-detail/NearbyPlaces';
 import OverviewCard from '@/components/listing-detail/OverviewCard';
+import ListingReport from '@/components/listing-detail/ListingReport';
 import PriceCompareBlock from '@/components/listing-detail/PriceCompareBlock';
 import {
   AmenitiesSection,
@@ -511,6 +512,9 @@ export default function ListingDetailScreen({
                 />
               ) : null}
             </OverviewCard>
+            {showVisitorCta && extras.publicListing ? (
+              <ListingReport key={property.id} listingId={property.id} />
+            ) : null}
           </View>
 
           {chatError ? (

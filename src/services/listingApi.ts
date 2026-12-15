@@ -1,6 +1,10 @@
 import axiosClient from '@/lib/axios-client';
 import type { ApiResponse, PageResponse, VietmapAddress } from '@/types/api';
 
+export async function reportListing(listingId: string, reason: string) {
+  await axiosClient.post(`/api/v1/listings/${encodeURIComponent(listingId)}/reports`, { reason });
+}
+
 export const MOCK_LISTING_IMAGE =
   'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267d?auto=format&fit=crop&w=1200&q=80';
 
