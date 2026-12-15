@@ -18,7 +18,6 @@ import { OwnListingCard, VisitorOwnerCard } from '@/components/listing-detail/Ow
 import MediaGallery from '@/components/listing-detail/MediaGallery';
 import NearbyPlaces from '@/components/listing-detail/NearbyPlaces';
 import OverviewCard from '@/components/listing-detail/OverviewCard';
-import ListingReport from '@/components/listing-detail/ListingReport';
 import PriceCompareBlock from '@/components/listing-detail/PriceCompareBlock';
 import {
   AmenitiesSection,
@@ -467,6 +466,7 @@ export default function ListingDetailScreen({
 
       <ScrollView
         ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerClassName={showVisitorCta ? 'pb-28' : 'pb-8'}>
         <MediaGallery items={gallery} />
@@ -484,6 +484,7 @@ export default function ListingDetailScreen({
             }}>
             <OverviewCard
               property={property}
+              showReport={showVisitorCta && extras.publicListing}
               metrics={getQuickMetrics(property)}
               highlights={extras.highlights}
               isNegotiable={extras.isNegotiable}
@@ -512,9 +513,6 @@ export default function ListingDetailScreen({
                 />
               ) : null}
             </OverviewCard>
-            {showVisitorCta && extras.publicListing ? (
-              <ListingReport key={property.id} listingId={property.id} />
-            ) : null}
           </View>
 
           {chatError ? (

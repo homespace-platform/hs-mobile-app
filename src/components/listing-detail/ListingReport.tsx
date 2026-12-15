@@ -31,24 +31,40 @@ export default function ListingReport({ listingId }: { listingId: string }) {
     }
   }
 
-  if (sent) return <Text className="mt-3 text-right text-sm text-secondary">Đã gửi báo cáo</Text>;
+  if (sent) {
+    return (
+      <View
+        accessible
+        accessibilityLiveRegion="polite"
+        className="mt-3 min-h-12 flex-row items-center justify-center gap-2 rounded-xl bg-success-soft px-3">
+        <Icon name="checkmark-circle" size={20} className="text-success" />
+        <Text className="shrink text-sm font-semibold text-success">Đã gửi báo cáo</Text>
+      </View>
+    );
+  }
   if (!open) {
     return (
       <Pressable
         accessibilityRole="button"
-        className="min-h-12 flex-row items-center gap-2 self-end px-2"
-        onPress={() => { if (gate.guard()) setOpen(true); }}>
-        <Icon name="flag-outline" size={16} className="text-secondary" />
-        <Text className="text-sm font-medium text-secondary">Báo cáo tin</Text>
+        accessibilityLabel="Báo cáo tin đăng"
+        className="mt-3 min-h-12 flex-row items-center justify-center gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 active:opacity-70"
+        onPress={() => {
+          if (gate.guard()) setOpen(true);
+        }}>
+        <Icon name="flag" size={20} className="text-danger" />
+        <Text className="shrink text-base font-semibold text-danger">Báo cáo tin đăng</Text>
       </Pressable>
     );
   }
   return (
-    <View className="mt-3 rounded-2xl border border-border bg-surface p-4">
-      <Text className="font-semibold text-foreground">Tin này có vấn đề gì?</Text>
+    <View className="mt-3 rounded-xl border border-border bg-background p-3">
+      <View className="flex-row items-center justify-between gap-2">
+        <Text className="shrink font-semibold text-foreground">Tin này có vấn đề gì?</Text>
+        <Text className="text-xs text-muted-foreground">{reason.length}/1000</Text>
+      </View>
       <TextInput
         accessibilityLabel="Lý do báo cáo"
-        className="my-2 min-h-24 rounded-xl border border-border bg-background p-3 text-foreground placeholder:text-subtle"
+        className="my-2 min-h-24 rounded-xl border border-border bg-surface p-3 text-foreground placeholder:text-subtle"
         placeholder="Ví dụ, giá thực tế khác giá đăng hoặc ảnh không đúng với căn nhà."
         value={reason}
         onChangeText={setReason}
@@ -64,8 +80,11 @@ export default function ListingReport({ listingId }: { listingId: string }) {
       <Pressable
         accessibilityRole="button"
         disabled={busy}
-        className="mt-1 min-h-12 items-center justify-center"
-        onPress={() => { setOpen(false); setReason(''); }}>
+        className="mt-2 min-h-12 items-center justify-center rounded-xl border border-border bg-surface active:opacity-70"
+        onPress={() => {
+          setOpen(false);
+          setReason('');
+        }}>
         <Text className="font-medium text-secondary">Hủy</Text>
       </Pressable>
     </View>

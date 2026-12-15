@@ -9,6 +9,7 @@ import {
   type RentProperty,
 } from '@/lib/rent-detail';
 import type { IconName } from './DetailSectionCard';
+import ListingReport from './ListingReport';
 
 const METRIC_ICONS: Record<RentMetric['icon'], IconName> = {
   area: 'resize-outline',
@@ -29,6 +30,7 @@ function LocationChip({ label }: { label: string }) {
 // Web RentDetailView overview section: badges, title, address, price, quick metrics, highlights.
 export default function OverviewCard({
   property,
+  showReport,
   metrics,
   highlights,
   isNegotiable,
@@ -36,6 +38,7 @@ export default function OverviewCard({
   children,
 }: {
   property: RentProperty;
+  showReport: boolean;
   metrics: RentMetric[];
   highlights: string[];
   isNegotiable: boolean;
@@ -85,6 +88,7 @@ export default function OverviewCard({
         <Icon name="eye-outline" size={14} className="text-muted-foreground" />
         <Text className="text-xs text-muted-foreground">{property.viewCount} lượt xem</Text>
       </View>
+      {showReport ? <ListingReport key={property.id} listingId={property.id} /> : null}
 
       <View className="mt-5 flex-row flex-wrap items-baseline gap-x-2 gap-y-2">
         <Text className="text-3xl font-bold text-primary">
