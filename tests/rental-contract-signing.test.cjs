@@ -44,6 +44,27 @@ function load(file) {
 const logic = load(path.join(SRC, 'components/rental/contract/signingLogic.ts'));
 
 const React = { createElement: (type, props, ...children) => ({ type, props, children }) };
+
+test('SmartCA guide opens YouTube on tap and gives the link if opening fails', async () => {
+  const module = { exports: {} };
+  const urls = [], notices = [];
+  const stubs = {
+    'react-native': { Pressable: 'button', Text: 'text', Linking: {
+      openURL: async url => { urls.push(url); throw new Error('offline'); },
+    } },
+    '@/components/Icon': 'icon',
+    '@/components/AppDialog': { useDialog: () => (...args) => notices.push(args) },
+  };
+  vm.runInNewContext(transpile(fs.readFileSync(path.join(SRC, 'components/rental/shared/SmartCaVideoGuide.tsx'), 'utf8')), {
+    React, module, exports: module.exports, require: name => stubs[name],
+  });
+  const button = module.exports.default();
+  assert.equal(button.props.accessibilityRole, 'link');
+  assert.equal(urls.length, 0);
+  await button.props.onPress();
+  assert.deepEqual(urls, ['https://youtu.be/KJhQlcER8og']);
+  assert.ok(notices[0][1].includes(urls[0]));
+});
 const hooks = {
   useState: (initial) => [initial, () => {}],
   useRef: (current) => ({ current }),
@@ -59,6 +80,7 @@ function webComponent(name) {
     sonner: { toast: {} },
     './utils': { str: (value) => String(value) },
     '@/components/common/PolicyDialog': { PolicyNotice: 'PolicyNotice' },
+    '@/components/common/SmartCaVideoGuide': 'video-guide',
     '@/services/contract.service': { contractService: {} },
     '@/utils/apiError': { getApiErrorMessage: () => '' },
     '@/hooks/usePermission': { useFeatureGate: () => ({ allowed: true }) },

@@ -6,6 +6,7 @@ import ActionButton from '@/components/rental/shared/ActionButton';
 import ModalShell from '@/components/rental/shared/ModalShell';
 import { PolicyNotice } from '@/components/rental/shared/PolicyNotice';
 import TransactionSafetyNotice from '@/components/rental/shared/TransactionSafetyNotice';
+import SmartCaVideoGuide from '@/components/rental/shared/SmartCaVideoGuide';
 import RentalCostSummary from '@/components/rental/shared/RentalCostSummary';
 import { formatVND } from '@/lib/rental/rental-request.helper';
 import type { RentalRequestResponse } from '@/types/rental/rental-request.type';
@@ -170,6 +171,7 @@ function RentalRequestSheet({
         />
         <NoteField form={form} />
         <TransactionSafetyNotice kind="request" />
+        <SmartCaVideoGuide />
         <PolicyAgreement form={form} />
       </View>
     </ModalShell>

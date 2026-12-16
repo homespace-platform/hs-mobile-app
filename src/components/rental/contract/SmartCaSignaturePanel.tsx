@@ -7,6 +7,7 @@ import Icon from '@/components/Icon';
 import { Checkbox, ChoiceButton, ToneBox } from '@/components/rental/onboarding/common';
 import ActionButton from '@/components/rental/shared/ActionButton';
 import { Card } from '@/components/rental/shared/Card';
+import SmartCaVideoGuide from '@/components/rental/shared/SmartCaVideoGuide';
 import { getApiErrorMessage } from '@/lib/rental/apiError';
 import { PERMISSIONS } from '@/lib/permissions';
 import { useVisiblePoll } from '@/lib/rental-sync/hooks';
@@ -221,6 +222,13 @@ function Panel({
         </Pressable>
       </ToneBox>
     );
+  if (view.kind === 'waiting' || view.kind === 'blocked')
+    return (
+      <View className="gap-2">
+        <ToneBox tone={VIEW_TONES[view.kind]}>{view.message}</ToneBox>
+        <SmartCaVideoGuide />
+      </View>
+    );
   if (view.kind !== 'sign') return <ToneBox tone={VIEW_TONES[view.kind]}>{view.message}</ToneBox>;
   if (syncing)
     return (
@@ -263,6 +271,7 @@ function Panel({
           </Text>
         </View>
       </View>
+      <SmartCaVideoGuide />
       {view.pending ? (
         <View className="gap-2 rounded-2xl border border-primary-border bg-primary-soft p-3">
           <Text accessibilityLiveRegion="polite" className="text-sm font-semibold text-foreground">
