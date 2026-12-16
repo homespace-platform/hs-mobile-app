@@ -1052,10 +1052,11 @@ test('profile join date is "tháng M năm YYYY" and share link follows web /u/{u
   assert.equal(buildProfileLink(undefined, 'a'), null);
 });
 
-test('email toggle is offered only for SYSTEM, PAYMENT and CONTRACT, with notes on the last two', () => {
+test('email toggle includes listing violation notices and existing channels', () => {
   const n = load('lib/notification.ts');
-  assert.deepEqual([...n.EMAIL_ENABLED_CATEGORIES], ['SYSTEM', 'PAYMENT', 'CONTRACT']);
+  assert.deepEqual([...n.EMAIL_ENABLED_CATEGORIES], ['SYSTEM', 'PAYMENT', 'CONTRACT', 'LISTING']);
   assert.deepEqual({ ...n.EMAIL_SETTINGS_NOTES }, {
+    LISTING: 'Nhận email khi tin đăng của bạn bị khóa do vi phạm.',
     PAYMENT: 'Biên nhận thanh toán luôn được gửi qua email kèm file PDF.',
     CONTRACT: 'Ký xong hợp đồng cọc, bạn nhận PDF cọc. Khi ký xong hợp đồng thuê, bạn nhận PDF thuê kèm bản cọc nếu có.',
   });

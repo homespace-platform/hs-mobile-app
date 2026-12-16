@@ -78,9 +78,11 @@ export const EMAIL_ENABLED_CATEGORIES: readonly NotificationCategory[] = [
   'SYSTEM',
   'PAYMENT',
   'CONTRACT',
+  'LISTING',
 ];
 
 export const EMAIL_SETTINGS_NOTES: Partial<Record<NotificationCategory, string>> = {
+  LISTING: 'Nhận email khi tin đăng của bạn bị khóa do vi phạm.',
   PAYMENT: 'Biên nhận thanh toán luôn được gửi qua email kèm file PDF.',
   CONTRACT: 'Ký xong hợp đồng cọc, bạn nhận PDF cọc. Khi ký xong hợp đồng thuê, bạn nhận PDF thuê kèm bản cọc nếu có.',
 };
