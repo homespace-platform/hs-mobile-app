@@ -113,14 +113,11 @@ test('assist: pricePosition below / inside / above, edges are inside', () => {
 test('assist: priceCheckMessage never claims outcomes', () => {
   assert.equal(
     a.priceCheckMessage(a.pricePosition(5e6, range)),
-    'Giá bạn nhập cao hơn khoảng giá thường gặp, cao hơn giá gợi ý khoảng 25%.'
+    'Giá bạn nhập cao hơn khoảng giá gợi ý, cao hơn giá gợi ý khoảng 25%.'
   );
   assert.match(a.priceCheckMessage(a.pricePosition(3e6, range)), /thấp hơn/);
   assert.match(a.priceCheckMessage(a.pricePosition(4e6, range)), /gần đúng/);
-  assert.match(
-    a.priceCheckMessage(a.pricePosition(4.2e6, range)),
-    /nằm trong khoảng giá thường gặp/
-  );
+  assert.match(a.priceCheckMessage(a.pricePosition(4.2e6, range)), /nằm trong khoảng giá gợi ý/);
 });
 
 test('assist: typo guard both directions and negatives', () => {
@@ -167,12 +164,9 @@ test('assist: month and source line', () => {
   assert.equal(a.formatMonth(null), null);
   assert.equal(
     a.sourceLine('2026-11-05T10:00:00Z', 9.7),
-    'Cập nhật tháng 11/2026 · giá thực tế có thể chênh khoảng 10% · dựa trên giá rao của các tin đang đăng trên HomeSpace'
+    'Cập nhật tháng 11/2026 · sai số trung bình trên tập kiểm tra khoảng 10% · tham khảo từ dữ liệu mô phỏng'
   );
-  assert.equal(
-    a.sourceLine(undefined, undefined),
-    'dựa trên giá rao của các tin đang đăng trên HomeSpace'
-  );
+  assert.equal(a.sourceLine(undefined, undefined), 'tham khảo từ dữ liệu mô phỏng');
 });
 
 test('assist: noSuggestionReason priority and loading state', () => {
@@ -195,7 +189,7 @@ test('assist: noSuggestionReason priority and loading state', () => {
 });
 
 test('assist: failureKind and HCMC box', () => {
-  assert.equal(a.failureKind({ response: { status: 422 } }), 'outside');
+  assert.equal(a.failureKind({ response: { status: 422 } }), 'unsupported');
   assert.equal(a.failureKind({ code: 'ECONNABORTED' }), 'unavailable');
   assert.equal(a.failureKind(null), 'unavailable');
   assert.equal(a.isInHcmc(10.77, 106.69), true);
@@ -207,7 +201,7 @@ const { toPriceRequest } = load(
   'src/lib/price-suggestion.ts',
   axiosMock(async () => ({}))
 );
-const address = { latitude: 10.77, longitude: 106.69 };
+const address = { wardId: '7948', latitude: 10.77, longitude: 106.69 };
 const room = {
   category: 'ROOM',
   areaM2: 20,
@@ -231,8 +225,10 @@ test('suggestion: room payload becomes a price request with Core field names', (
   assert.equal(request.category, 'ROOM');
   assert.equal(request.area_m2, 20);
   assert.equal(request.lat, 10.77);
-  assert.equal(request.restroom_type, 'PRIVATE');
-  assert.equal(request.bedroom_count, 1);
+  assert.equal(request.ward_id, '7948');
+  assert.equal(request.price_unit, 'ROOM_MONTH');
+  assert.equal(request.bedroom_count, undefined);
+  assert.equal(toPriceRequest(room, { ...address, wardId: null }), null);
   assert.ok(!('floor_number' in request));
 });
 
@@ -294,7 +290,7 @@ const base = {
   id: 'l1',
   status: 'PUBLISHED',
   areaM2: 25,
-  address: { latitude: 10.77, longitude: 106.69 },
+  address: { wardId: '7948', latitude: 10.77, longitude: 106.69 },
   amenities: [{ code: 'WIFI', name: 'Wifi' }],
   customAmenities: [],
   pricing: { amount: 4e6, unit: 'MONTH' },
@@ -350,30 +346,27 @@ beforeEach(() => {
 });
 
 test('insight: request mapping for room, apartment and house', () => {
-  const r = insight.toDetailPriceRequest(detailRoom);
-  assert.deepEqual(
-    [
-      r.category,
-      r.area_m2,
-      r.lat,
-      r.lon,
-      r.restroom_type,
-      r.bedroom_count,
-      r.floor_number,
-      r.amenities,
-    ],
-    ['ROOM', 25, 10.77, 106.69, 'PRIVATE', 1, 3, ['WIFI']]
-  );
-  const ap = insight.toDetailPriceRequest(detailApartment);
-  assert.deepEqual(
-    [ap.floor_number, ap.building_total_floors, ap.bedroom_count, ap.furnishing_status],
-    [8, 20, 2, 'FULLY_FURNISHED']
-  );
-  const h = insight.toDetailPriceRequest(detailHouse);
-  assert.deepEqual(
-    [h.land_area_m2, h.total_floors, h.has_garage, h.has_rooftop, h.frontage_width_m],
-    [60, 3, true, false, 5]
-  );
+  for (const item of [detailRoom, detailApartment, detailHouse]) {
+    const req = insight.toDetailPriceRequest(item);
+    assert.deepEqual(req, {
+      category: item.category,
+      ward_id: '7948',
+      price_unit: item.pricing.unit,
+      area_m2: item.areaM2,
+      lat: 10.77,
+      lon: 106.69,
+      furnishing_status: (item.roomDetail ?? item.apartmentDetail ?? item.houseDetail)
+        .furnishingStatus,
+    });
+  }
+});
+
+test('cached price is invalidated on ward change or removal', async () => {
+  const listing = detailRoom;
+  await insight.loadPriceInsight(listing);
+  await insight.loadPriceInsight({ ...listing, address: { ...listing.address, wardId: '28428' } });
+  assert.equal(calls, 2);
+  assert.equal(await insight.loadPriceInsight({ ...listing, address: null }), null);
 });
 
 test('insight: ineligible listings give no request', () => {

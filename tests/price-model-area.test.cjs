@@ -56,45 +56,34 @@ test('answers and defaults are accepted only when every field can be shown', () 
   for (const raw of bad) assert.equal(m.normalizeAnswer(raw), null, JSON.stringify(raw));
   assert.deepEqual(m.normalizeAreaDefaults(DEFAULTS).form, {
     areaM2: 69,
-    bedroomCount: 2,
-    bathroomCount: 2,
     furnishingStatus: 'FULLY_FURNISHED',
   });
   const room = m.normalizeAreaDefaults({
     ...DEFAULTS,
     category: 'ROOM',
-    bedroomCount: null,
-    bathroomCount: null,
   });
-  assert.equal(room.form.bedroomCount, null);
+  assert.equal(room.form.bedroomCount, undefined);
   const badDefaults = [
     { ...DEFAULTS, category: 'VILLA' },
     { ...DEFAULTS, areaM2: 0 },
     { ...DEFAULTS, furnishingStatus: 'ROYAL' },
-    { ...DEFAULTS, bedroomCount: null },
-    { ...DEFAULTS, category: 'ROOM', bedroomCount: 2 },
-    { ...DEFAULTS, bedroomCount: 99 },
   ];
   for (const raw of badDefaults)
     assert.equal(m.normalizeAreaDefaults(raw), null, JSON.stringify(raw));
 });
 
-test('typed area and counts, fields per category, golden text', () => {
+test('typed area, golden text', () => {
   assert.equal(m.parseAreaM2(' 45,5 '), 45.5);
   for (const bad of ['', '4', '501', '-5', '45.123', '45m2'])
     assert.equal(m.parseAreaM2(bad), null, bad);
-  assert.equal(m.parseCount('3'), 3);
-  for (const bad of ['', '21', '-1', '1.5', 'abc']) assert.equal(m.parseCount(bad), null, bad);
-  assert.deepEqual(m.formFields('ROOM'), ['area', 'furnishing']);
-  assert.deepEqual(m.formFields('HOUSE'), ['area', 'bedrooms', 'bathrooms', 'furnishing']);
   const v = m.buildAnswerView(m.normalizeAnswer(ANSWER), 'Căn hộ chung cư', 'x');
-  assert.equal(v.title, 'Giá ước tính từ model cho Phường Sài Gòn');
+  assert.equal(v.title, 'Giá ước tính tại Phường Sài Gòn');
   assert.equal(v.estimateLine, 'Khoảng 14,8 triệu/tháng');
-  assert.equal(v.rangeLine, 'Thường gặp từ 13,4 đến 16,3 triệu/tháng');
+  assert.equal(v.rangeLine, 'Khoảng tham khảo từ 13,4 đến 16,3 triệu/tháng');
   assert.equal(v.perM2Line, 'Khoảng 247.410 ₫/m²');
   assert.equal(
     v.footnote,
-    'Model học từ giá thuê mô phỏng của các tin đăng. Sai số trung bình khoảng 9,7%. Cập nhật tháng 11/2026.'
+    'Mô hình học từ giá thuê mô phỏng của các tin đăng. Sai số trung bình trên tập kiểm tra khoảng 9,7%. Cập nhật tháng 11/2026.'
   );
 });
 
@@ -109,8 +98,6 @@ test("the server's explanation is shown only when it is a short plain text", () 
 test('search from this range: the list filters that reproduce what was priced', () => {
   const form = {
     areaM2: 69,
-    bedroomCount: 2,
-    bathroomCount: 2,
     furnishingStatus: 'FULLY_FURNISHED',
   };
   assert.deepEqual(m.rentSearchFor('APARTMENT', 9_700_000, 11_800_000, form), {
@@ -118,13 +105,9 @@ test('search from this range: the list filters that reproduce what was priced', 
     minPrice: 9,
     maxPrice: 12,
     areaRange: '50_80',
-    beds: '2',
-    baths: '2',
   });
   const room = m.rentSearchFor('ROOM', 5_000_000, 6_000_000, {
     areaM2: 25,
-    bedroomCount: null,
-    bathroomCount: null,
     furnishingStatus: 'BASIC',
   });
   assert.equal(room.beds, undefined);
@@ -148,8 +131,6 @@ test('same rules and words as the web lib (skipped when the web repo is not next
   assert.deepEqual(m.normalizeAreaDefaults(DEFAULTS), w.normalizeAreaDefaults(DEFAULTS));
   for (const text of ['45', '45,5', '4', '501', '', 'x'])
     assert.equal(m.parseAreaM2(text), w.parseAreaM2(text), text);
-  for (const text of ['0', '3', '21', '', '1.5'])
-    assert.equal(m.parseCount(text), w.parseCount(text), text);
   for (const key of [
     'WARD_HINT',
     'FORM_HINT',
@@ -168,9 +149,9 @@ test('same rules and words as the web lib (skipped when the web repo is not next
   for (const detail of ['ok', '', undefined, 'x'.repeat(401)])
     assert.equal(m.problemMessage(detail), w.problemMessage(detail));
   const forms = [
-    { areaM2: 69, bedroomCount: 2, bathroomCount: 2, furnishingStatus: 'BASIC' },
-    { areaM2: 325, bedroomCount: 5, bathroomCount: 0, furnishingStatus: 'BASIC' },
-    { areaM2: 25, bedroomCount: null, bathroomCount: null, furnishingStatus: 'BASIC' },
+    { areaM2: 69, furnishingStatus: 'BASIC' },
+    { areaM2: 325, furnishingStatus: 'BASIC' },
+    { areaM2: 25, furnishingStatus: 'BASIC' },
   ];
   for (const category of ['ROOM', 'APARTMENT', 'HOUSE'])
     for (const f of forms)

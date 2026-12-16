@@ -75,15 +75,17 @@ for (const category of ['room', 'apartment', 'house']) {
       req.furnishing_status,
       (built.apartmentDetail ?? built.houseDetail ?? built.roomDetail).furnishingStatus
     );
-    assert.deepEqual(req.amenities, built.amenityCodes);
-    assert.ok(!Object.values(req).some((v) => v === null || v === undefined));
-    if (category === 'room') {
-      assert.equal(req.bedroom_count, 1);
-      assert.ok('has_mezzanine' in req && 'restroom_type' in req);
-    }
-    if (category === 'apartment')
-      assert.ok('building_total_floors' in req || 'floor_number' in req);
-    if (category === 'house') assert.ok('has_garage' in req && 'land_area_m2' in req);
+    assert.equal(req.ward_id, address.wardId);
+    assert.equal(req.price_unit, built.pricing.unit);
+    assert.deepEqual(Object.keys(req).sort(), [
+      'area_m2',
+      'category',
+      'furnishing_status',
+      'lat',
+      'lon',
+      'price_unit',
+      'ward_id',
+    ]);
   });
 }
 

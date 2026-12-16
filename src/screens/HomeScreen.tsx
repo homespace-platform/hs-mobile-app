@@ -218,8 +218,6 @@ export default function HomeScreen({
                     minPrice: search.minPrice,
                     maxPrice: search.maxPrice,
                     areaRange: search.areaRange,
-                    ...(search.beds ? { beds: search.beds } : {}),
-                    ...(search.baths ? { baths: search.baths } : {}),
                   }
                 : {}),
             })

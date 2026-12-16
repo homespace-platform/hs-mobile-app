@@ -8,6 +8,7 @@ import {
   formatRange,
   formatTrainedMonth,
   loadPriceInsight,
+  toDetailPriceRequest,
   type PriceBadge,
 } from '@/lib/price-insight';
 import type { PriceEstimate } from '@/lib/price-suggestion';
@@ -19,14 +20,15 @@ export const BADGES: Record<PriceBadge, { label: string; box: string; text: stri
   FAIR: { label: 'Phù hợp với mức gợi ý', box: 'bg-success-soft', text: 'text-success' },
   HIGH: { label: 'Cao hơn mức gợi ý', box: 'bg-warning-soft', text: 'text-warning' },
 };
-export const HELP =
-  'Mức gợi ý được tính từ các tin có diện tích, vị trí, nội thất tương tự trên HomeSpace.';
+export const HELP = 'Ước tính từ dữ liệu mô phỏng theo loại nhà, vị trí, diện tích và nội thất.';
 
 /** Renders nothing while loading, when ineligible, or on any failure. Mount only for signed-in viewers. */
 export default function PriceCompareBlock({ listing }: { listing: ListingDetail }) {
   const [estimate, setEstimate] = useState<PriceEstimate | null>(null);
 
+  const signature = JSON.stringify(toDetailPriceRequest(listing));
   useEffect(() => {
+    setEstimate(null);
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Defer past interactions so the screen never waits on the AI service.
@@ -45,9 +47,8 @@ export default function PriceCompareBlock({ listing }: { listing: ListingDetail 
       task.cancel();
       if (timer) clearTimeout(timer);
     };
-    // Keyed by listing id: a refreshed detail object must not trigger another call.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listing.id]);
+  }, [listing.id, signature]);
 
   if (!estimate) return null;
   const price = listing.pricing.amount;
@@ -84,18 +85,17 @@ export default function PriceCompareBlock({ listing }: { listing: ListingDetail 
       </View>
 
       <Text className="text-sm text-foreground">
-        Giá gợi ý cho tin có diện tích, vị trí và nội thất tương tự:{' '}
-        <Text className="font-bold">{range}</Text>
+        Khoảng giá tham khảo: <Text className="font-bold">{range}</Text>
       </Text>
       <View className="gap-1">
         <Text className="text-xs text-muted-foreground">
-          Giá thực tế có thể chênh khoảng {Math.round(estimate.marginPercent)}% so với gợi ý
+          Sai số trung bình trên tập kiểm tra khoảng {Math.round(estimate.marginPercent)}%
         </Text>
         {month ? (
           <Text className="text-xs text-muted-foreground">Cập nhật tháng {month}</Text>
         ) : null}
         <Text className="text-xs text-muted-foreground">
-          Đây là giá rao để tham khảo, có thể thương lượng với chủ nhà.
+          Giá thuê do hai bên thỏa thuận.
         </Text>
         <View className="flex-row items-start gap-1.5">
           <Icon

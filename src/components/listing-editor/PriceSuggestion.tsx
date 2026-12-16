@@ -100,7 +100,7 @@ export default function PriceSuggestion({
                   Giá gợi ý: {formatVnd(result.estimate)} ₫ / tháng
                 </Text>
                 <Text className="text-xs text-muted-foreground">
-                  Khoảng giá thường gặp: {million(result.low)} – {million(result.high)}. Chỉ để tham
+                  Khoảng giá gợi ý: {million(result.low)} – {million(result.high)}. Chỉ để tham
                   khảo.
                 </Text>
                 <Text className="text-xs text-muted-foreground">

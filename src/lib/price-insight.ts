@@ -9,7 +9,7 @@ export type PriceDetailInput = Omit<PriceListingInput, 'amenityCodes'> & {
   id: string;
   status?: string | null;
   amenities?: { code: string }[] | null;
-  address?: { latitude?: number | null; longitude?: number | null } | null;
+  address?: { wardId?: string | null; latitude?: number | null; longitude?: number | null } | null;
 };
 
 export type PriceBadge = 'LOW' | 'FAIR' | 'HIGH';
@@ -20,11 +20,7 @@ export const PRICE_INSIGHT_TIMEOUT_MS = 8000;
 /** Detail response -> AI request. null = not eligible (not PUBLISHED, no coords, area <= 0, unit not MONTH/ROOM_MONTH, category unsupported). */
 export function toDetailPriceRequest(listing: PriceDetailInput): PriceEstimateRequest | null {
   if (listing.status !== 'PUBLISHED') return null;
-  // Detail blocks and pricing share the create-payload shape; the detail response only differs in amenities ({code,name}[]).
-  return toPriceRequest(
-    { ...listing, amenityCodes: (listing.amenities ?? []).map((a) => a.code) },
-    listing.address
-  );
+  return toPriceRequest(listing, listing.address);
 }
 
 /** Compare monthly price with the suggested range; both edges count as "fair". */
@@ -54,7 +50,7 @@ export function formatRange(low: number, high: number): string {
   return `${m(low)} – ${m(high)} triệu/tháng`;
 }
 
-type CacheEntry = { at: number; value: Promise<PriceEstimate | null> };
+type CacheEntry = { signature: string; at: number; value: Promise<PriceEstimate | null> };
 const cache = new Map<string, CacheEntry>();
 
 export function getCached(id: string, now = Date.now()): Promise<PriceEstimate | null> | undefined {
@@ -104,7 +100,7 @@ async function request(
 }
 
 /**
- * One AI call per listing id per 10 minutes (success and failure alike, no retries). Never throws.
+ * One AI call per unchanged listing per 10 minutes (success and failure alike, no retries). Never throws.
  * Only call from the detail page client, after the page rendered.
  */
 export function loadPriceInsight(
@@ -112,11 +108,12 @@ export function loadPriceInsight(
   timeoutMs = PRICE_INSIGHT_TIMEOUT_MS,
   now = Date.now()
 ): Promise<PriceEstimate | null> {
-  const cached = getCached(listing.id, now);
-  if (cached) return cached;
   const body = toDetailPriceRequest(listing);
   if (!body) return Promise.resolve(null);
+  const signature = JSON.stringify(body);
+  const cached = getCached(listing.id, now);
+  if (cached && cache.get(listing.id)?.signature === signature) return cached;
   const value = request(body, timeoutMs);
-  cache.set(listing.id, { at: now, value });
+  cache.set(listing.id, { at: now, value, signature });
   return value;
 }

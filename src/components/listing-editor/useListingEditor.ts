@@ -682,7 +682,7 @@ function priceAssistOf(
     context: {
       unit,
       area,
-      hasLocation: Boolean(address),
+      hasLocation: Boolean(address?.wardId && address.latitude && address.longitude),
       cityId: address?.cityId,
       wardId: address?.wardId,
     } as PriceContext,

@@ -3,17 +3,12 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import {
   AREA_INVALID,
   AREA_LABEL,
-  BATHROOM_LABEL,
-  BEDROOM_LABEL,
-  COUNT_INVALID,
   FORM_HINT,
   FURNISHING_LABEL,
   FURNISHING_OPTIONS,
   SEARCH_BUTTON,
   WARD_HINT,
-  formFields,
   parseAreaM2,
-  parseCount,
   rentSearchFor,
   type AnswerView,
   type AreaDefaults,
@@ -39,12 +34,12 @@ function Field({
   label,
   value,
   onChange,
-  keyboardType,
+  editable,
 }: {
   label: string;
   value: string;
   onChange: (text: string) => void;
-  keyboardType: 'decimal-pad' | 'number-pad';
+  editable: boolean;
 }) {
   return (
     <View className="flex-1">
@@ -52,7 +47,8 @@ function Field({
       <TextInput
         value={value}
         onChangeText={onChange}
-        keyboardType={keyboardType}
+        keyboardType="decimal-pad"
+        editable={editable}
         accessibilityLabel={label}
         className={`mt-1 ${INPUT}`}
       />
@@ -79,26 +75,21 @@ function AnswerPanel({
     form: defaults.form,
   });
   const [area, setArea] = useState(String(defaults.form.areaM2).replace('.', ','));
-  const [bedrooms, setBedrooms] = useState(String(defaults.form.bedroomCount ?? ''));
-  const [bathrooms, setBathrooms] = useState(String(defaults.form.bathroomCount ?? ''));
   const [furnishing, setFurnishing] = useState<Furnishing>(defaults.form.furnishingStatus);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const fields = formFields(defaults.category);
+  const clearAnswer = () => {
+    setView(null);
+    setShown(null);
+    setProblem(null);
+  };
 
   const submit = async () => {
     const areaM2 = parseAreaM2(area);
-    const bedroomCount = fields.includes('bedrooms') ? parseCount(bedrooms) : null;
-    const bathroomCount = fields.includes('bathrooms') ? parseCount(bathrooms) : null;
     if (areaM2 === null) return setProblem(AREA_INVALID);
-    if (
-      (fields.includes('bedrooms') && bedroomCount === null) ||
-      (fields.includes('bathrooms') && bathroomCount === null)
-    )
-      return setProblem(COUNT_INVALID);
     setProblem(null);
     setBusy(true);
-    const form = { areaM2, bedroomCount, bathroomCount, furnishingStatus: furnishing };
+    const form = { areaM2, furnishingStatus: furnishing };
     const next = await estimate(defaults.wardId, defaults.category, form);
     setBusy(false);
     if ('view' in next) {
@@ -141,23 +132,15 @@ function AnswerPanel({
       <View className="mt-4 border-t border-border pt-4">
         <Text className="text-xs text-muted-foreground">{FORM_HINT}</Text>
         <View className="mt-3 flex-row gap-3">
-          <Field label={AREA_LABEL} value={area} onChange={setArea} keyboardType="decimal-pad" />
-          {fields.includes('bedrooms') ? (
-            <Field
-              label={BEDROOM_LABEL}
-              value={bedrooms}
-              onChange={setBedrooms}
-              keyboardType="number-pad"
-            />
-          ) : null}
-          {fields.includes('bathrooms') ? (
-            <Field
-              label={BATHROOM_LABEL}
-              value={bathrooms}
-              onChange={setBathrooms}
-              keyboardType="number-pad"
-            />
-          ) : null}
+          <Field
+            label={AREA_LABEL}
+            value={area}
+            editable={!busy}
+            onChange={(value) => {
+              clearAnswer();
+              setArea(value);
+            }}
+          />
         </View>
         <Text className="mt-3 text-sm font-semibold text-foreground">{FURNISHING_LABEL}</Text>
         <View className="mt-1 flex-row flex-wrap gap-2">
@@ -166,7 +149,11 @@ function AnswerPanel({
             return (
               <Pressable
                 key={option.value}
-                onPress={() => setFurnishing(option.value)}
+                disabled={busy}
+                onPress={() => {
+                  clearAnswer();
+                  setFurnishing(option.value);
+                }}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 className={`min-h-11 justify-center rounded-full px-4 ${active ? 'bg-brand' : 'border border-border bg-surface'}`}>
@@ -184,7 +171,9 @@ function AnswerPanel({
           accessibilityRole="button"
           accessibilityLabel="Tính lại giá"
           className={`mt-3 min-h-11 items-center justify-center rounded-xl bg-brand px-4 ${busy ? 'opacity-60' : ''}`}>
-          <Text className="text-sm font-semibold text-on-brand">{busy ? 'Đang tính…' : 'Tính lại giá'}</Text>
+          <Text className="text-sm font-semibold text-on-brand">
+            {busy ? 'Đang tính…' : 'Tính lại giá'}
+          </Text>
         </Pressable>
         {problem ? (
           <Text accessibilityRole="alert" className="mt-2 text-sm text-danger">

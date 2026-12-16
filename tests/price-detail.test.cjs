@@ -58,7 +58,7 @@ test('load is deferred, single-shot per listing id, and cleaned up', () => {
   const src = read(BLOCK);
   assert.match(src, /InteractionManager\.runAfterInteractions/);
   assert.match(src, /\}, 500\)/);
-  assert.match(src, /\[listing\.id\]/);
+  assert.match(src, /\[listing\.id, signature\]/);
   assert.match(src, /task\.cancel\(\)/);
   assert.match(src, /clearTimeout\(timer\)/);
 });
@@ -82,8 +82,5 @@ test('badge labels equal web and map to semantic status tokens', () => {
   assert.equal(BADGES.FAIR.text, 'text-success');
   assert.equal(BADGES.HIGH.text, 'text-warning');
   assert.equal(BADGES.LOW.text, 'text-primary');
-  assert.equal(
-    HELP,
-    'Mức gợi ý được tính từ các tin có diện tích, vị trí, nội thất tương tự trên HomeSpace.'
-  );
+  assert.equal(HELP, 'Ước tính từ dữ liệu mô phỏng theo loại nhà, vị trí, diện tích và nội thất.');
 });
