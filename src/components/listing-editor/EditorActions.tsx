@@ -11,6 +11,7 @@ export default function EditorActions({
   saving,
   savingText,
   requiresReview,
+  violation,
   onBack,
   onCancel,
   onNext,
@@ -23,6 +24,7 @@ export default function EditorActions({
   /** Progress line of the running save. */
   savingText: string;
   requiresReview: boolean;
+  violation: boolean;
   onBack: () => void;
   onCancel: () => void;
   onNext: () => void;
@@ -32,7 +34,9 @@ export default function EditorActions({
   const busy = saving !== null;
   const draft = saving === 'SAVE_DRAFT';
   const sending = saving === 'SUBMIT_FOR_REVIEW';
-  const note = requiresReview
+  const note = violation
+    ? 'Hãy sửa nội dung vi phạm. Tin vẫn ẩn trong khi chờ duyệt.'
+    : requiresReview
     ? 'Admin duyệt nội dung mới. Trạng thái cho thuê tiếp tục theo hồ sơ hiện tại.'
     : 'Kiểm tra kỹ các thông tin trước khi lưu nháp hoặc gửi bài đăng để kiểm duyệt.';
   return (
@@ -76,7 +80,7 @@ export default function EditorActions({
                   ? 'Đang cập nhật...'
                   : 'Đang gửi duyệt...'
                 : edit
-                  ? 'Cập nhật & Gửi duyệt'
+                  ? violation ? 'Gửi duyệt lại' : 'Cập nhật & Gửi duyệt'
                   : 'Gửi duyệt'
             }
             busy={sending}

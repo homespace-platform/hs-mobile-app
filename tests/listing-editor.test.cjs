@@ -695,6 +695,9 @@ test('save guards: KYC, rented externally, quota and the 4012 conflict', async (
   });
   assert.equal((await editor.saveListing(edit, reject(409))).externallyRented, false);
   assert.equal(editor.requiresEditReview(edit.session), true);
+  const locked = { ...edit.session, status: 'VIOLATION', pendingEdit: false };
+  assert.equal(editor.requiresEditReview(locked), true);
+  assert.match(editor.editSubmitConfirm(locked).description, /vẫn bị ẩn/);
   assert.equal(quota.getPublishableUses({ remainingUses: 1, addonRemaining: 2 }), 3);
 });
 
@@ -919,7 +922,7 @@ test('the quota dialog only offers a save the API allows; a pending edit asks be
     status,
     pendingEdit,
   });
-  for (const status of ['PUBLISHED', 'RESERVED', 'RENTED', 'HIDDEN', 'EXPIRED'])
+  for (const status of ['PUBLISHED', 'RESERVED', 'RENTED', 'HIDDEN', 'EXPIRED', 'VIOLATION'])
     assert.equal(editor.quotaSaveAction(edit(status)), 'SUBMIT_FOR_REVIEW', status);
   assert.equal(editor.quotaSaveAction(edit('PENDING_REVIEW', true)), 'SUBMIT_FOR_REVIEW');
   for (const status of ['DRAFT', 'REJECTED', 'PENDING_REVIEW'])
@@ -930,6 +933,9 @@ test('the quota dialog only offers a save the API allows; a pending edit asks be
   const detail = { ...detailOf('room'), pendingEditId: 'p', editRejectionReason: 'Ảnh mờ' };
   const { session } = editor.openListing(detail, 'edit', [], TODAY);
   assert.deepEqual([session.pendingEdit, session.editRejectionReason], [true, 'Ảnh mờ']);
+  const pending = editor.openListing({ ...detail, status: 'PENDING_REVIEW', operationalStatus: 'VIOLATION' }, 'edit', [], TODAY);
+  assert.equal(pending.session.status, 'VIOLATION');
+  assert.match(editor.editSubmitConfirm(pending.session).title, /Thay thế/);
 });
 
 test('a description over 5000 characters is refused before any upload', async () => {

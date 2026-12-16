@@ -7,6 +7,7 @@ export type MyListingSummary = {
   title: string;
   category: string;
   status: string;
+  operationalStatus?: string;
   branchName?: string | null;
   availableFrom?: string | null;
   areaM2: number;

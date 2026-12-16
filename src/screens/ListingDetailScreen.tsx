@@ -528,9 +528,10 @@ export default function ListingDetailScreen({
             <OwnListingCard
               landlord={property.landlord}
               canEdit={canEdit}
+              violation={status === 'VIOLATION'}
               onEdit={() => setEditor({ listingId })}
               onDuplicate={
-                canDuplicateListing(status, listing.category)
+                canDuplicateListing(listing.operationalStatus ?? status, listing.category)
                   ? () => setEditor({ duplicateFromId: listingId })
                   : undefined
               }

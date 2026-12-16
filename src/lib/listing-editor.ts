@@ -77,7 +77,7 @@ export function openListing(
       mode,
       listingId: detail.id,
       sourceTitle: mode === 'duplicate' ? detail.title || 'Tin gốc' : '',
-      status: detail.status,
+      status: mode === 'edit' && detail.operationalStatus === 'VIOLATION' ? 'VIOLATION' : detail.status,
       pendingEdit: Boolean(detail.pendingEditId),
       editRejectionReason: mode === 'edit' ? detail.editRejectionReason || null : null,
       originalAvailableDate: mode === 'edit' ? detail.availableFrom : null,
@@ -114,7 +114,7 @@ export function listingLock(session: ListingEditorSession, title: string) {
 export const requiresEditReview = (session: ListingEditorSession) =>
   session.mode === 'edit' &&
   (session.pendingEdit ||
-    ['PUBLISHED', 'RESERVED', 'RENTED', 'HIDDEN', 'EXPIRED'].includes(String(session.status)));
+    ['PUBLISHED', 'RESERVED', 'RENTED', 'HIDDEN', 'EXPIRED', 'VIOLATION'].includes(String(session.status)));
 
 export const EDIT_SUBMIT_CONFIRM = {
   title: 'Xác nhận gửi?',
@@ -132,8 +132,16 @@ const REPLACE_PENDING_CONFIRM = {
   tone: 'warning' as const,
 };
 
-export const editSubmitConfirm = (session: ListingEditorSession) =>
-  session.pendingEdit ? REPLACE_PENDING_CONFIRM : EDIT_SUBMIT_CONFIRM;
+export const editSubmitConfirm = (session: ListingEditorSession) => {
+  if (session.pendingEdit) return REPLACE_PENDING_CONFIRM;
+  if (session.status !== 'VIOLATION') return EDIT_SUBMIT_CONFIRM;
+  return {
+    ...EDIT_SUBMIT_CONFIRM,
+    title: 'Gửi lại tin đã chỉnh sửa?',
+    description: 'Tin vẫn bị ẩn cho đến khi được duyệt. Nếu tin đã hết hạn, hệ thống sẽ giữ một lượt đăng và hoàn lại nếu bị từ chối.',
+    confirmLabel: 'Gửi duyệt lại',
+  };
+};
 
 /** Read right before an edit is sent: a pending edit may have appeared since the form opened. */
 export async function refreshEditSession(
@@ -143,7 +151,7 @@ export async function refreshEditSession(
   const detail = await read(session.listingId!);
   return {
     ...session,
-    status: detail.status,
+    status: detail.operationalStatus === 'VIOLATION' ? 'VIOLATION' : detail.status,
     pendingEdit: Boolean(detail.pendingEditId),
     editRejectionReason: detail.editRejectionReason || null,
   };
@@ -398,7 +406,9 @@ export async function saveListing(
       status: 'saved',
       id: saved.id,
       pendingEditId: saved.pendingEditId,
-      message: savedMessage(session.mode, action, saved.pendingEditId),
+      message: saved.pendingEditId && session.status === 'VIOLATION'
+        ? 'Đã gửi bản sửa. Tin vẫn ẩn trong khi chờ duyệt.'
+        : savedMessage(session.mode, action, saved.pendingEditId),
     };
   } catch (error) {
     if (isListingQuotaExhaustedError(error)) {

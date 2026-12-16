@@ -113,7 +113,7 @@ export default function MyListingCard({
         />
         {canEditListing(item.status, item.category) ? (
           <ActionButton
-            label="Sửa"
+            label={item.status === 'VIOLATION' ? 'Sửa và gửi duyệt lại' : 'Sửa'}
             icon="create-outline"
             variant="secondary"
             hint={`Sửa tin đăng ${item.title}`}
@@ -121,7 +121,7 @@ export default function MyListingCard({
             onClick={onEdit}
           />
         ) : null}
-        {canDuplicateListing(item.status, item.category) ? (
+        {canDuplicateListing(item.operationalStatus ?? item.status, item.category) ? (
           <ActionButton
             label="Nhân bản"
             icon="copy-outline"

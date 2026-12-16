@@ -126,12 +126,14 @@ function ActionButton({
 export function OwnListingCard({
   landlord,
   canEdit,
+  violation,
   onEdit,
   onDuplicate,
   onManage,
 }: {
   landlord: RentProperty['landlord'];
   canEdit: boolean;
+  violation: boolean;
   onEdit: () => void;
   onDuplicate?: () => void;
   onManage: () => void;
@@ -158,7 +160,7 @@ export function OwnListingCard({
       </View>
       <View className="gap-2">
         {canEdit ? (
-          <ActionButton icon="create-outline" label="Chỉnh sửa bài đăng" primary onPress={onEdit} />
+          <ActionButton icon="create-outline" label={violation ? 'Sửa và gửi duyệt lại' : 'Chỉnh sửa bài đăng'} primary onPress={onEdit} />
         ) : null}
         {onDuplicate ? (
           <ActionButton icon="copy-outline" label="Nhân bản bài đăng" onPress={onDuplicate} />

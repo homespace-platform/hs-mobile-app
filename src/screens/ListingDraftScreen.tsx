@@ -434,6 +434,7 @@ export default function ListingDraftScreen({
             saving={saving}
             savingText={progress}
             requiresReview={requiresEditReview(session)}
+            violation={session.mode === 'edit' && session.status === 'VIOLATION'}
             onBack={() => editor.goToStep(step - 1)}
             onCancel={editor.exit}
             onNext={editor.next}

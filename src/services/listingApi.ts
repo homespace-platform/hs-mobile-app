@@ -52,6 +52,7 @@ export type ListingDetail = {
   status: string;
   /** Set while a change to this listing waits for admin review. */
   pendingEditId?: string | null;
+  operationalStatus?: string;
   /** Owner only: why the last edit was refused. */
   editRejectionReason?: string | null;
   availableFrom: string;
