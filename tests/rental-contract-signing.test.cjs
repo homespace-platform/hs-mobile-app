@@ -661,10 +661,9 @@ test('hash failures never send a phone user to a browser', async () => {
   }
 });
 
-test('the PDF viewer draws with pdf.js, because the native renderer hides digital signatures', () => {
-  const read = (file) => fs.readFileSync(path.join(SRC, 'components/rental/pdf', file), 'utf8');
-  assert.ok(/<PdfJsView\b/.test(read('PdfViewerModal.tsx')));
-  assert.ok(/generated-chat-document-preview/.test(read('PdfJsView.tsx')));
-  for (const file of ['PdfViewerModal.tsx', 'PdfJsView.tsx'])
-    assert.ok(!/react-native-pdf-renderer/.test(read(file).replace(/^\/\/.*$/gm, '')), file);
+test('the PDF viewer draws annotations (digital signatures) through react-native-pdf', () => {
+  const viewer = fs.readFileSync(path.join(SRC, 'components/rental/pdf/PdfViewerModal.tsx'), 'utf8');
+  assert.ok(/from 'react-native-pdf'/.test(viewer));
+  assert.ok(/enableAnnotationRendering/.test(viewer));
+  assert.ok(!/react-native-pdf-renderer/.test(viewer.replace(/^\/\/.*$/gm, '')));
 });

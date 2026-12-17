@@ -56,7 +56,7 @@ export default function ChatDocumentViewer({
       else if (message === 'rendered') {
         fileBytes.current = undefined;
         setRendered(true);
-      } else if (message === 'failed') {
+      } else if (typeof message === 'string' && message.startsWith('failed')) {
         setFailed('renderer');
       } else if (typeof message === 'string' && message.startsWith('read:')) {
         const offset = Number(message.slice(5));

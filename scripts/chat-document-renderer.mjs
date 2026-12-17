@@ -16,10 +16,11 @@ const send = (event) => {
   else window.parent.postMessage(event, '*');
 };
 
-function fail() {
+function fail(cause) {
   status.hidden = false;
   status.textContent = 'Không thể mở bản xem trước.';
-  send('failed');
+  // The reason is a technical hint for developers only (never document content).
+  send(`failed:${String((cause && cause.message) || cause || '').slice(0, 160)}`);
 }
 
 async function showPdf(data) {

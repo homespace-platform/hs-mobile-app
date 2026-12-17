@@ -1,17 +1,16 @@
 // Covers web ContractPdfViewerModal (+SignedPdfContent) and the PaymentReceiptActions preview.
-// Drawn by pdf.js (PdfJsView) because Android's native PdfRenderer leaves out digital-signature
-// appearances (signer name and time), so a fully signed contract looked unsigned.
+// Drawn by react-native-pdf (Pdfium) with annotation rendering on, because Android's PdfRenderer
+// leaves out digital-signature appearances (signer name and time), so a signed contract looked unsigned.
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
+import Pdf from 'react-native-pdf';
 
 import Icon from '@/components/Icon';
 import { Button } from '@/components/Screen';
 import { discardRentalFile } from '@/services/rental/cache';
 import { sharePdf } from '@/services/rental/files';
-
-import PdfJsView from './PdfJsView';
 
 const LOADING = 'Đang nạp và kết xuất văn bản hợp đồng (PDF)...';
 const LOAD_ERROR = 'Không thể tải nội dung tài liệu.';
@@ -60,6 +59,7 @@ export function PdfViewerContent({
   const [uri, setUri] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [shareError, setShareError] = useState<string | null>(null);
+  const [page, setPage] = useState<{ current: number; total: number } | null>(null);
   const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
@@ -69,6 +69,7 @@ export function PdfViewerContent({
     const current = sourceRef.current;
     setUri(null);
     setError(null);
+    setPage(null);
     if (typeof current === 'string') setUri(current);
     else
       current(request.signal).then(
@@ -172,7 +173,19 @@ export function PdfViewerContent({
         </View>
       ) : uri ? (
         <View className="flex-1">
-          <PdfJsView uri={uri} onError={() => setError(errorText)} />
+          <Pdf
+            style={{ flex: 1 }}
+            source={{ uri, cache: false }}
+            enableAnnotationRendering
+            onLoadComplete={(total) => setPage({ current: 1, total })}
+            onPageChanged={(current, total) => setPage({ current, total })}
+            onError={() => setError(errorText)}
+          />
+          {page && page.total > 0 ? (
+            <Text className="bg-surface py-2 text-center text-xs text-muted-foreground">
+              Trang {page.current} / {page.total}
+            </Text>
+          ) : null}
         </View>
       ) : (
         <View className="flex-1 items-center justify-center gap-3 px-6">
