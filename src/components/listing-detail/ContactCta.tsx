@@ -164,7 +164,20 @@ export default function ContactCta({
     setCheckingRental(false);
     if (outcome === 'owner')
       return ownerNotice('Bạn là chủ bài đăng này, không thể tự gửi yêu cầu thuê.');
-    if (outcome === 'verified') return onRequestRental();
+    if (outcome === 'verified') {
+      if (hasActiveBooking) return onRequestRental();
+      // No viewing booked yet: nudge the tenant to view first, but let them continue.
+      return showDialog(
+        'Nên xem nhà trước khi thuê',
+        'Bạn chưa có lịch xem cho nhà này. HomeSpace khuyến khích ưu tiên đặt lịch xem trước để đảm bảo nhà đúng như mô tả, rồi mới gửi yêu cầu thuê và đặt cọc.',
+        [
+          { text: 'Đặt lịch xem trước', onPress: () => void openBooking() },
+          { text: 'Vẫn gửi yêu cầu thuê', onPress: onRequestRental },
+          { text: 'Đóng', style: 'cancel' },
+        ],
+        'warning'
+      );
+    }
     if (outcome !== 'locked') explainKyc(outcome);
   }
 
