@@ -1,34 +1,21 @@
-// The ONLY importer of the react-native-pdf-renderer native module. It is required lazily, so an app
-// build without the module still starts and only this viewer says it cannot draw the file.
 // Covers web ContractPdfViewerModal (+SignedPdfContent) and the PaymentReceiptActions preview.
-// Pinch zoom, double tap and scrolling are native.
+// Drawn by pdf.js (PdfJsView) because Android's native PdfRenderer leaves out digital-signature
+// appearances (signer name and time), so a fully signed contract looked unsigned.
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Platform, Pressable, Text, UIManager, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
-import type PdfRendererViewType from 'react-native-pdf-renderer';
 
 import Icon from '@/components/Icon';
 import { Button } from '@/components/Screen';
 import { discardRentalFile } from '@/services/rental/cache';
 import { sharePdf } from '@/services/rental/files';
 
+import PdfJsView from './PdfJsView';
+
 const LOADING = 'Đang nạp và kết xuất văn bản hợp đồng (PDF)...';
 const LOAD_ERROR = 'Không thể tải nội dung tài liệu.';
 const RENDER_ERROR = 'Không thể hiển thị tài liệu trực tiếp';
-const MODULE_MISSING =
-  'Bản ứng dụng đang cài chưa có trình xem PDF. Hãy cài bản ứng dụng mới nhất, hoặc dùng nút tải/chia sẻ ở góc trên để mở tệp bằng ứng dụng khác.';
-
-function loadRenderer(): typeof PdfRendererViewType | null {
-  try {
-    // Without the native view, drawing it would crash (old architecture) or show a blank box.
-    if (!UIManager.hasViewManagerConfig('RNPdfRendererView')) return null;
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('react-native-pdf-renderer').default;
-  } catch {
-    return null;
-  }
-}
 
 export type PdfViewerModalProps = {
   isOpen: boolean;
@@ -55,16 +42,6 @@ export type PdfViewerModalProps = {
   externalUrl?: string;
 };
 
-// Android opens the string as a plain path; iOS parses it as a URL and needs it still encoded.
-function nativeSource(uri: string) {
-  if (Platform.OS !== 'android') return uri;
-  try {
-    return decodeURIComponent(uri);
-  } catch {
-    return uri;
-  }
-}
-
 export function PdfViewerContent({
   onClose,
   title,
@@ -78,14 +55,12 @@ export function PdfViewerContent({
   label,
   externalUrl,
 }: PdfViewerModalProps) {
-  const [PdfRendererView] = useState(loadRenderer);
   const sourceRef = useRef(source);
   const [attempt, setAttempt] = useState(0);
   const [uri, setUri] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [shareError, setShareError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
-  const [page, setPage] = useState<{ current: number; total: number } | null>(null);
 
   useEffect(() => {
     const request = new AbortController();
@@ -94,7 +69,6 @@ export function PdfViewerContent({
     const current = sourceRef.current;
     setUri(null);
     setError(null);
-    setPage(null);
     if (typeof current === 'string') setUri(current);
     else
       current(request.signal).then(
@@ -196,29 +170,9 @@ export function PdfViewerContent({
           ) : null}
           <Button label="Đóng" onPress={onClose} />
         </View>
-      ) : uri && !PdfRendererView ? (
-        <View className="flex-1 justify-center gap-3 px-6">
-          <Text accessibilityRole="alert" className="text-center font-bold text-foreground">
-            {RENDER_ERROR}
-          </Text>
-          <Text className="text-center text-sm leading-6 text-muted-foreground">
-            {MODULE_MISSING}
-          </Text>
-          <Button label="Đóng" onPress={onClose} />
-        </View>
-      ) : uri && PdfRendererView ? (
+      ) : uri ? (
         <View className="flex-1">
-          <PdfRendererView
-            style={{ flex: 1 }}
-            source={nativeSource(uri)}
-            onPageChange={(position, total) => setPage({ current: position + 1, total })}
-            onError={() => setError(errorText)}
-          />
-          {page && page.total > 0 && page.current > 0 ? (
-            <Text className="bg-surface py-2 text-center text-xs text-muted-foreground">
-              Trang {page.current} / {page.total}
-            </Text>
-          ) : null}
+          <PdfJsView uri={uri} onError={() => setError(errorText)} />
         </View>
       ) : (
         <View className="flex-1 items-center justify-center gap-3 px-6">

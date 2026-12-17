@@ -661,23 +661,10 @@ test('hash failures never send a phone user to a browser', async () => {
   }
 });
 
-test('only the PDF viewer imports the native renderer, and never at load time', () => {
-  const walk = (dir) =>
-    fs
-      .readdirSync(dir, { withFileTypes: true })
-      .flatMap((entry) =>
-        entry.isDirectory() ? walk(path.join(dir, entry.name)) : path.join(dir, entry.name)
-      );
-  const users = walk(SRC).filter((file) =>
-    /(from|require\()\s*['"]react-native-pdf-renderer/.test(fs.readFileSync(file, 'utf8'))
-  );
-  assert.deepEqual(
-    users.map((file) => path.basename(file)),
-    ['PdfViewerModal.tsx']
-  );
-  const imports = fs
-    .readFileSync(users[0], 'utf8')
-    .split('\n')
-    .filter((line) => /^import .*react-native-pdf-renderer/.test(line));
-  assert.ok(imports.length && imports.every((line) => line.startsWith('import type ')));
+test('the PDF viewer draws with pdf.js, because the native renderer hides digital signatures', () => {
+  const read = (file) => fs.readFileSync(path.join(SRC, 'components/rental/pdf', file), 'utf8');
+  assert.ok(/<PdfJsView\b/.test(read('PdfViewerModal.tsx')));
+  assert.ok(/generated-chat-document-preview/.test(read('PdfJsView.tsx')));
+  for (const file of ['PdfViewerModal.tsx', 'PdfJsView.tsx'])
+    assert.ok(!/react-native-pdf-renderer/.test(read(file).replace(/^\/\/.*$/gm, '')), file);
 });
