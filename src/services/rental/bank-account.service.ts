@@ -23,8 +23,8 @@ export const bankAccountService = {
   },
 
   /** Owner-only: returns the full (unmasked) account number. Never cache or log the result. */
-  revealBankAccount(id: string): Promise<BankAccount> {
-    return api.getBankAccount(id) as Promise<BankAccount>;
+  revealBankAccount(id: string, otpGrant: string): Promise<BankAccount> {
+    return api.getBankAccount(id, otpGrant) as Promise<BankAccount>;
   },
 
   updateDefaults(id: string, data: UpdateBankAccountDefaultsRequest): Promise<BankAccount> {

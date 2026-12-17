@@ -27,6 +27,7 @@ import {
   type BankAccount,
   type BankAccountInput,
 } from '@/services/bankAccountApi';
+import { useOtpGate } from '@/hooks/useOtpGate';
 import { refreshOnboarding } from '@/lib/onboarding-store';
 
 // Full account number stays in memory only this long (same as web).
@@ -87,6 +88,7 @@ export default function PaymentSettingsScreen({ onBack }: { onBack: () => void }
   const [revealed, setRevealed] = useState<{ id: string; number: string } | null>(null);
   const [revealingId, setRevealingId] = useState<string | null>(null);
   const revealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { withGrant, dialog: otpDialog } = useOtpGate();
 
   const emptyState = !loading && !loadError && accounts.length === 0 && !formOpen;
   const bankList = withExtraBank(banks, extraBank);
@@ -161,8 +163,12 @@ export default function PaymentSettingsScreen({ onBack }: { onBack: () => void }
     scrollToForm.current = true;
     setFormOpen(true);
     try {
-      const full = await getBankAccount(account.id);
+      const full = await withGrant((grant) => getBankAccount(account.id, grant));
       if (token !== editReq.current) return;
+      if (!full) {
+        closeForm();
+        return;
+      }
       setExtraBank({
         bin: full.bankBin,
         code: full.bankCode,
@@ -191,7 +197,8 @@ export default function PaymentSettingsScreen({ onBack }: { onBack: () => void }
     setRevealingId(id);
     setNotice(null);
     try {
-      const full = await getBankAccount(id);
+      const full = await withGrant((grant) => getBankAccount(id, grant));
+      if (!full) return;
       hideNumber();
       setRevealed({ id, number: full.accountNumber });
       revealTimer.current = setTimeout(hideNumber, REVEAL_MS);
@@ -496,6 +503,7 @@ export default function PaymentSettingsScreen({ onBack }: { onBack: () => void }
           </View>
         ) : null}
       </ScrollView>
+      {otpDialog}
     </SafeAreaView>
   );
 }
