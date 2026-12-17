@@ -71,6 +71,21 @@ export async function getMyBookingByListing(listingId: string) {
   }
 }
 
+/** Whether the renter already finished a viewing of this listing. Errors count as viewed so no wrong hint shows. */
+export async function hasViewedListing(listingId: string) {
+  try {
+    return (
+      (
+        await axiosClient.get<ApiResponse<boolean>>(
+          `${BASE}/my-bookings/viewed/${encodeURIComponent(listingId)}`
+        )
+      ).data.result !== false
+    );
+  } catch {
+    return true;
+  }
+}
+
 export function requestReschedule(id: string, req: RescheduleAppointmentRequest) {
   return put(`${path(id)}/reschedule`, req);
 }

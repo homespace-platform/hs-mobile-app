@@ -57,7 +57,7 @@ import {
   toRentProperty,
 } from '@/lib/rent-detail';
 import { useFavoriteListings } from '@/lib/use-favorite-listings';
-import { getMyBookingByListing } from '@/services/appointmentApi';
+import { getMyBookingByListing, hasViewedListing } from '@/services/appointmentApi';
 import type { RentalRoute } from '@/lib/rental-nav/routes';
 import RentalNavigator from '@/screens/rental/RentalNavigator';
 import rentalRequestService from '@/services/rental/rental-request.service';
@@ -112,6 +112,8 @@ export default function ListingDetailScreen({
   // A listing opened from that list is shown on top of it, so Back returns to the list.
   const [recordListingId, setRecordListingId] = useState<string | null>(null);
   const [hasActiveBooking, setHasActiveBooking] = useState(false);
+  // Assume viewed until the server says otherwise, so the hint never flashes for people who already saw the place.
+  const [hasViewed, setHasViewed] = useState(true);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [appointmentsOpen, setAppointmentsOpen] = useState(false);
   const [appointmentListingId, setAppointmentListingId] = useState<string | null>(null);
@@ -141,6 +143,7 @@ export default function ListingDetailScreen({
     setRentalStack([]);
     setRecordListingId(null);
     setHasActiveBooking(false);
+    setHasViewed(true);
     setBookingOpen(false);
     setAppointmentsOpen(false);
     setAppointmentListingId(null);
@@ -165,6 +168,9 @@ export default function ListingDetailScreen({
     let active = true;
     getMyBookingByListing(listingId).then((booking) => {
       if (active) setHasActiveBooking(isActiveBooking(booking));
+    });
+    hasViewedListing(listingId).then((viewed) => {
+      if (active) setHasViewed(viewed);
     });
     return () => {
       active = false;
@@ -499,6 +505,7 @@ export default function ListingDetailScreen({
                   isOwner={isOwnerView}
                   rentalRequest={rentalRequest}
                   hasActiveBooking={hasActiveBooking}
+                  hasViewed={hasViewed}
                   chatting={openingChat}
                   onChat={() => void openPropertyChat()}
                   onOpenRequests={() =>

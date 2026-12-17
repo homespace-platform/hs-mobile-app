@@ -81,6 +81,7 @@ test('appointmentApi sends exactly what the web service sends, for every functio
     ['getMyBookings'],
     ['getMyBookings', { status: 'ALL', date: '', page: 2, size: 50 }],
     ['getMyBookingByListing', 'l1'],
+    ['hasViewedListing', 'l1'],
     ['requestReschedule', 'id1', { proposedDate: '2026-11-26' }],
     ['cancelByRenter', 'id1'],
     ['cancelByRenter', 'id1', ''],
@@ -109,7 +110,7 @@ test('appointmentApi sends exactly what the web service sends, for every functio
   }
 });
 
-test('only getMyBookingByListing swallows errors', async () => {
+test('only getMyBookingByListing and hasViewedListing swallow errors', async () => {
   const fail = async () => {
     throw new Error('offline');
   };
@@ -117,6 +118,7 @@ test('only getMyBookingByListing swallows errors', async () => {
     '@/lib/axios-client': { __esModule: true, default: { get: fail, post: fail, put: fail } },
   })('services/appointmentApi');
   assert.equal(await api.getMyBookingByListing('l1'), null);
+  assert.equal(await api.hasViewedListing('l1'), true);
   await assert.rejects(api.getOwnerAppointmentCounts(), /offline/);
   await assert.rejects(api.cancelByRenter('id1'), /offline/);
 });

@@ -36,6 +36,7 @@ export default function ContactCta({
   isOwner,
   rentalRequest,
   hasActiveBooking,
+  hasViewed,
   chatting,
   onChat,
   onOpenRequests,
@@ -53,6 +54,8 @@ export default function ContactCta({
   isOwner: boolean;
   rentalRequest: RentalRequestResponse | null;
   hasActiveBooking: boolean;
+  /** The renter already finished a viewing of this listing. */
+  hasViewed: boolean;
   chatting: boolean;
   onChat: () => void;
   onOpenRequests: () => void;
@@ -67,6 +70,8 @@ export default function ContactCta({
   const showDialog = useDialog();
   const ownerNotice = (message: string) => showDialog('Thông báo', message);
   const bookingDisabled = !publicListing && !hasActiveBooking;
+  // Never viewed this listing and no viewing booked: suggest viewing first (a hint, never a block).
+  const needsViewFirst = !hasActiveBooking && !hasViewed;
   const bookGate = useFeatureGate(PERMISSIONS.APPOINTMENT_BOOK);
   const rentalGate = useFeatureGate(PERMISSIONS.RENTAL_REQUEST_CREATE);
   const cta = ctaState(rentalRequest?.status, status);
@@ -165,8 +170,7 @@ export default function ContactCta({
     if (outcome === 'owner')
       return ownerNotice('Bạn là chủ bài đăng này, không thể tự gửi yêu cầu thuê.');
     if (outcome === 'verified') {
-      if (hasActiveBooking) return onRequestRental();
-      // No viewing booked yet: nudge the tenant to view first, but let them continue.
+      if (!needsViewFirst) return onRequestRental();
       return showDialog(
         'Nên xem nhà trước khi thuê',
         'Bạn chưa có lịch xem cho nhà này. HomeSpace khuyến khích ưu tiên đặt lịch xem trước để đảm bảo nhà đúng như mô tả, rồi mới gửi yêu cầu thuê và đặt cọc.',
@@ -254,6 +258,14 @@ export default function ContactCta({
           <Text className="text-sm font-bold text-on-brand">Yêu cầu thuê nhà</Text>
         </Pressable>
       )}
+      {cta === 'request' && !isOwner && needsViewFirst ? (
+        <View className="rounded-lg bg-surface px-3 py-2">
+          <Text className="text-xs leading-5 text-muted-foreground">
+            Bạn chưa xem nhà này. Nên đặt lịch xem trước để đảm bảo quyền lợi trước khi thuê và đặt
+            cọc.
+          </Text>
+        </View>
+      ) : null}
 
       <View className="flex-row gap-2.5">
         <Pressable

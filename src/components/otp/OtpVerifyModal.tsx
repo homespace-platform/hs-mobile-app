@@ -79,7 +79,7 @@ export default function OtpVerifyModal({
     <Modal transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        className="bg-black/50 flex-1 items-center justify-center px-5">
+        className="flex-1 items-center justify-center bg-overlay/65 px-5">
         <View className="w-full max-w-sm gap-4 rounded-2xl border border-border bg-surface p-5">
           <Text className="text-base font-bold text-foreground">{title}</Text>
           <Text className="text-sm text-muted-foreground">
@@ -108,7 +108,7 @@ export default function OtpVerifyModal({
             accessibilityRole="button"
             className={`h-11 items-center justify-center rounded-xl bg-brand ${code.length !== 6 || checking ? 'opacity-50' : ''}`}>
             {checking ? (
-              <ActivityIndicator size="small" color="#fff" />
+              <ActivityIndicator size="small" className="text-on-brand" />
             ) : (
               <Text className="text-sm font-semibold text-on-brand">Xác nhận</Text>
             )}
