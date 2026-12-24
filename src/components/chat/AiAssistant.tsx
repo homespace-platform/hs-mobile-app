@@ -40,6 +40,7 @@ import { aiSourceNote, aiStatusNote, safeContractCards } from '@/lib/ai-contract
 import { safeAppointmentCards } from '@/lib/ai-appointment-cards';
 import { splitCardsAndLinks } from '@/lib/ai-listing-cards';
 import { AI_QUICK_TOPICS, AI_RAG_TOPICS, type AiRagTopic } from '@/lib/ai-rag-topics';
+import { useAssistantStatus } from '@/hooks/useAssistantStatus';
 import { suggestedQuestions } from '@/lib/ai-suggested-questions';
 import {
   askAi,
@@ -102,6 +103,7 @@ export default function AiAssistant({
   const showDialog = useDialog();
   const [sessions, setSessions] = useState<Session[]>([]);
   const [view, setViewState] = useState<View_>(activeId ? { id: activeId } : null);
+  const { notice, pause, loading: checkingAssistant } = useAssistantStatus();
   const [initializing, setInitializing] = useState(true);
   const [initError, setInitError] = useState<string | null>(null);
   const [loadingId, setLoadingId] = useState<string | null>(null);
@@ -213,7 +215,7 @@ export default function AiAssistant({
   }
 
   async function send(sessionId: string | null, text: string) {
-    if (sendInFlight.current || historyAction.current || initializing) return;
+    if (notice || sendInFlight.current || historyAction.current || initializing) return;
     sendInFlight.current = true;
     let targetId = sessionId;
     if (!targetId || !sessionsRef.current.some((item) => item.id === targetId)) {
@@ -256,6 +258,14 @@ export default function AiAssistant({
       patch(id, (session) => ({ ...session, messages: [...session.messages, answer] }));
     } catch (error) {
       if (!mounted.current) return;
+      if (isAxiosError(error) && error.response?.data?.code === 'AI_DISABLED') {
+        pause();
+        patch(id, (session) => ({
+          ...session,
+          messages: session.messages.filter((item) => item.id !== userMessage.id),
+        }));
+        return;
+      }
       const message =
         isAxiosError(error) && [502, 503, 504].includes(error.response?.status ?? 0)
           ? 'Trợ lý AI đang khởi động hoặc tạm gián đoạn. Vui lòng thử lại sau ít phút.'
@@ -283,9 +293,17 @@ export default function AiAssistant({
   const questionHandled = useRef<string | null>(null);
   useEffect(() => {
     const text = question?.trim();
-    if (!text || initializing || initError || questionHandled.current === question) return;
+    if (
+      !text ||
+      checkingAssistant ||
+      initializing ||
+      initError ||
+      questionHandled.current === question
+    )
+      return;
     questionHandled.current = question!;
     onQuestionConsumed?.();
+    if (notice) return;
     void (async () => {
       historyAction.current = 'create';
       setUpdatingHistory(true);
@@ -318,7 +336,7 @@ export default function AiAssistant({
     })();
     // send/newSession read refs; rerunning them on every render is not wanted.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [question, initializing, initError]);
+  }, [question, initializing, initError, checkingAssistant, notice]);
 
   function selectSession(id: string) {
     if (historyAction.current === 'clear') return;
@@ -457,11 +475,18 @@ export default function AiAssistant({
   const customerName =
     [profile?.lastName, profile?.firstName].filter(Boolean).join(' ') || profile?.username || null;
 
+  const statusNotice = notice && (
+    <Text
+      accessibilityLiveRegion="polite"
+      className="bg-muted px-4 py-3 text-sm leading-5 text-foreground">
+      {notice}
+    </Text>
+  );
   if (view) {
-    const canSend = Boolean(draft.trim()) && !isSending && !isLoadingHistory;
+    const canSend = !notice && Boolean(draft.trim()) && !isSending && !isLoadingHistory;
     const submit = () => {
       const text = draft.trim();
-      if (text && !isSending && !isLoadingHistory) void send(view.id, text);
+      if (canSend) void send(view.id, text);
     };
     return (
       <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
@@ -479,18 +504,22 @@ export default function AiAssistant({
             </Pressable>
             <View>
               <AiAvatar size={40} />
-              <View className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-surface bg-success" />
+              {!notice && (
+                <View className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-surface bg-success" />
+              )}
             </View>
             <View className="min-w-0 flex-1">
               <Text numberOfLines={1} className="text-sm font-bold text-foreground">
                 HomeSpace Assistant AI
               </Text>
-              <View className="flex-row items-center gap-1">
-                <View className="h-1.5 w-1.5 rounded-full bg-success" />
-                <Text numberOfLines={1} className="text-[11px] font-medium text-success">
-                  Trợ lý Homespace AI
-                </Text>
-              </View>
+              {!notice && (
+                <View className="flex-row items-center gap-1">
+                  <View className="h-1.5 w-1.5 rounded-full bg-success" />
+                  <Text numberOfLines={1} className="text-[11px] font-medium text-success">
+                    Trợ lý Homespace AI
+                  </Text>
+                </View>
+              )}
             </View>
           </View>
 
@@ -524,20 +553,22 @@ export default function AiAssistant({
             ) : (
               <>
                 {/* Local greeting: not persisted or sent to the model as evidence. */}
-                <View className="flex-row gap-3">
-                  <AiAvatar />
-                  <View className="max-w-[85%] rounded-2xl rounded-tl-sm border border-primary-border bg-surface px-4 py-3">
-                    <Text className="text-sm font-semibold text-foreground">
-                      {customerName?.trim() ? `Xin chào, ${customerName.trim()}!` : 'Chào bạn!'} Rất
-                      vui được đồng hành cùng bạn tại HomeSpace.
-                    </Text>
-                    <Text className="mt-2 text-sm text-foreground">
-                      Mình có thể giúp bạn tìm nơi ở phù hợp hoặc giải đáp về HomeSpace. Bạn cứ chia
-                      sẻ khu vực, ngân sách và những tiện ích bạn mong muốn nhé!
-                    </Text>
+                {!notice && (
+                  <View className="flex-row gap-3">
+                    <AiAvatar />
+                    <View className="max-w-[85%] rounded-2xl rounded-tl-sm border border-primary-border bg-surface px-4 py-3">
+                      <Text className="text-sm font-semibold text-foreground">
+                        {customerName?.trim() ? `Xin chào, ${customerName.trim()}!` : 'Chào bạn!'}{' '}
+                        Rất vui được đồng hành cùng bạn tại HomeSpace.
+                      </Text>
+                      <Text className="mt-2 text-sm text-foreground">
+                        Mình có thể giúp bạn tìm nơi ở phù hợp hoặc giải đáp về HomeSpace. Bạn cứ
+                        chia sẻ khu vực, ngân sách và những tiện ích bạn mong muốn nhé!
+                      </Text>
+                    </View>
                   </View>
-                </View>
-                {messages.length === 0 ? (
+                )}
+                {!notice && messages.length === 0 ? (
                   <View className="gap-2.5 pl-11">
                     {AI_QUICK_TOPICS.map((topic) => (
                       <Pressable
@@ -688,7 +719,7 @@ export default function AiAssistant({
             )}
           </ScrollView>
 
-          {questions.length > 0 && !isLoadingHistory ? (
+          {!notice && questions.length > 0 && !isLoadingHistory ? (
             <View
               accessibilityLabel="Câu hỏi gợi ý tiếp theo"
               className="flex-row flex-wrap items-center gap-1.5 border-t border-border bg-muted px-3 py-2">
@@ -711,31 +742,33 @@ export default function AiAssistant({
             </View>
           ) : null}
 
-          <View className="flex-row items-end gap-2 border-t border-border bg-surface px-4 py-3">
-            <TextInput
-              value={draft}
-              onChangeText={setDraft}
-              onSubmitEditing={submit}
-              placeholder="Tìm phòng theo tiêu chí hoặc hỏi về HomeSpace..."
-              accessibilityLabel="Câu hỏi cho HomeSpace AI"
-              multiline
-              maxLength={500}
-              editable={!isLoadingHistory}
-              className="max-h-28 flex-1 rounded-2xl bg-muted px-4 py-3 text-sm text-foreground placeholder:text-subtle"
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Gửi câu hỏi"
-              onPress={submit}
-              disabled={!canSend}
-              className={`h-12 w-12 items-center justify-center rounded-full ${canSend ? 'bg-brand' : 'bg-disabled'}`}>
-              <Icon
-                name="send"
-                size={19}
-                className={canSend ? 'text-on-brand' : 'text-on-disabled'}
+          {statusNotice || (
+            <View className="flex-row items-end gap-2 border-t border-border bg-surface px-4 py-3">
+              <TextInput
+                value={draft}
+                onChangeText={setDraft}
+                onSubmitEditing={submit}
+                placeholder="Tìm phòng theo tiêu chí hoặc hỏi về HomeSpace..."
+                accessibilityLabel="Câu hỏi cho HomeSpace AI"
+                multiline
+                maxLength={500}
+                editable={!isLoadingHistory}
+                className="max-h-28 flex-1 rounded-2xl bg-muted px-4 py-3 text-sm text-foreground placeholder:text-subtle"
               />
-            </Pressable>
-          </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Gửi câu hỏi"
+                onPress={submit}
+                disabled={!canSend}
+                className={`h-12 w-12 items-center justify-center rounded-full ${canSend ? 'bg-brand' : 'bg-disabled'}`}>
+                <Icon
+                  name="send"
+                  size={19}
+                  className={canSend ? 'text-on-brand' : 'text-on-disabled'}
+                />
+              </Pressable>
+            </View>
+          )}
         </KeyboardAvoidingView>
       </SafeAreaView>
     );
@@ -785,11 +818,12 @@ export default function AiAssistant({
         {switcher}
       </TabHeader>
       <ProfileCompletionBanner />
+      {statusNotice}
       <ScrollView className="flex-1" contentContainerClassName="gap-4 px-3 py-3">
         <View>
           <Pressable
             accessibilityRole="button"
-            disabled={initializing || updatingHistory}
+            disabled={!!notice || initializing || updatingHistory}
             onPress={() => void newSession()}
             className="min-h-12 flex-row items-center gap-2 rounded-xl border border-border bg-surface px-3 active:bg-primary-soft disabled:opacity-50">
             <Icon name="add" size={18} className="text-primary" />
@@ -843,29 +877,31 @@ export default function AiAssistant({
           </>
         )}
 
-        <View className="rounded-2xl border border-border bg-muted p-2">
-          <Text className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Gợi ý
-          </Text>
-          <View className="gap-1">
-            {AI_RAG_TOPICS.map((topic) => (
-              <Pressable
-                key={topic.id}
-                accessibilityRole="button"
-                accessibilityHint={topic.desc}
-                disabled={busy}
-                onPress={() => setRagTopic(topic)}
-                className="min-h-11 justify-center rounded-lg border border-border bg-surface px-3 py-2 active:bg-primary-soft disabled:opacity-50">
-                <Text numberOfLines={1} className="text-sm font-medium text-foreground">
-                  {topic.title}
-                </Text>
-              </Pressable>
-            ))}
+        {!notice && (
+          <View className="rounded-2xl border border-border bg-muted p-2">
+            <Text className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Gợi ý
+            </Text>
+            <View className="gap-1">
+              {AI_RAG_TOPICS.map((topic) => (
+                <Pressable
+                  key={topic.id}
+                  accessibilityRole="button"
+                  accessibilityHint={topic.desc}
+                  disabled={busy}
+                  onPress={() => setRagTopic(topic)}
+                  className="min-h-11 justify-center rounded-lg border border-border bg-surface px-3 py-2 active:bg-primary-soft disabled:opacity-50">
+                  <Text numberOfLines={1} className="text-sm font-medium text-foreground">
+                    {topic.title}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
           </View>
-        </View>
+        )}
       </ScrollView>
       <AiRagTopicModal
-        topic={ragTopic}
+        topic={notice ? null : ragTopic}
         disabled={busy}
         onPick={selectTopic}
         onClose={() => setRagTopic(null)}

@@ -103,6 +103,14 @@ export type AiConversationMessage = {
 export type AiConversationDetail = AiConversationSummary & { messages: AiConversationMessage[] };
 
 const PREFIX = '/api/v1/ai/agent';
+
+export async function getAssistantStatus() {
+  const response = await axiosClient.get<ApiResponse<{ enabled: boolean }>>(
+    '/api/v1/ai/guest/agent/status',
+    { timeout: 8000 }
+  );
+  return response.data.result.enabled;
+}
 const path = (id: string) => `${PREFIX}/conversations/${encodeURIComponent(id)}`;
 
 export async function listAiConversations() {
